@@ -1,0 +1,4 @@
+Split,Rows,Non-fraud,Fraud,Fraud rate (%)
+train,170901,170601,300,0.1755
+validation,56955,56860,95,0.1668
+test,56951,56854,97,0.1703

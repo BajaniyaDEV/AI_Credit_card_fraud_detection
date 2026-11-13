@@ -1,0 +1,32 @@
+{
+  "default_threshold": 0.5,
+  "selection_split": "validation",
+  "final_evaluation_split": "test",
+  "test_set_evaluated": false,
+  "random_state": 42,
+  "duplicate_policy": "group",
+  "threshold_grid": {
+    "start": 0.05,
+    "stop": 0.99,
+    "step": 0.01
+  },
+  "recall_target": 0.9,
+  "precision_target": 0.8,
+  "operating_points": {
+    "random_forest__class_weight.joblib": {
+      "objective": "f1",
+      "threshold": 0.23,
+      "validation_f1": 0.8457142857142858,
+      "validation_precision": 0.925,
+      "validation_recall": 0.7789473684210526
+    },
+    "xgboost__class_weight.joblib": {
+      "objective": "f1",
+      "threshold": 0.82,
+      "validation_f1": 0.8287292817679558,
+      "validation_precision": 0.872093023255814,
+      "validation_recall": 0.7894736842105263
+    }
+  },
+  "source": "data/raw/creditcard.csv"
+}

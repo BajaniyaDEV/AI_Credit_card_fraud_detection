@@ -1,0 +1,42 @@
+{
+  "experiment": "logistic_regression__class_weight",
+  "role": "first simple baseline",
+  "split": "validation",
+  "threshold": 0.5,
+  "fraud_class_metrics": {
+    "Precision": 0.05708245243128964,
+    "Recall": 0.8526315789473684,
+    "F1": 0.10700132100396301,
+    "PR-AUC": 0.7062436613944498,
+    "ROC-AUC": 0.9674119258751874
+  },
+  "confusion_matrix": {
+    "TP": 81,
+    "FP": 1338,
+    "TN": 55522,
+    "FN": 14
+  },
+  "hyperparameters": {
+    "estimator": "LogisticRegression",
+    "params": {
+      "C": 1.0,
+      "class_weight": "balanced",
+      "dual": false,
+      "fit_intercept": true,
+      "intercept_scaling": 1,
+      "l1_ratio": 0.0,
+      "max_iter": 1000,
+      "n_jobs": null,
+      "penalty": "deprecated",
+      "random_state": 42,
+      "solver": "lbfgs",
+      "tol": 0.0001,
+      "verbose": 0,
+      "warm_start": false
+    },
+    "sampler": {
+      "class": null,
+      "note": "no resampling; imbalance handled by class weights"
+    }
+  }
+}

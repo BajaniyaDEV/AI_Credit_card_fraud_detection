@@ -1,0 +1,210 @@
+{
+  "source": "data/raw/creditcard.csv",
+  "source_sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+  "target_column": "Class",
+  "random_state": 42,
+  "split": {
+    "method": "stratified two-stage train_test_split on duplicate groups",
+    "fractions": {
+      "train": 0.6,
+      "validation": 0.2,
+      "test": 0.2
+    },
+    "assignments_file": "reports/split_assignments.csv.gz",
+    "fingerprint": "48eaf30dfd5d14ba73e0fdebb506f0eb03f02fbdf070d24812a65601ce15086b",
+    "distributions": {
+      "train": {
+        "rows": 170901,
+        "non_fraud": 170601,
+        "fraud": 300,
+        "fraud_rate": 0.001755402250425685
+      },
+      "validation": {
+        "rows": 56955,
+        "non_fraud": 56860,
+        "fraud": 95,
+        "fraud_rate": 0.0016679834957422526
+      },
+      "test": {
+        "rows": 56951,
+        "non_fraud": 56854,
+        "fraud": 97,
+        "fraud_rate": 0.0017032185563027867
+      }
+    }
+  },
+  "duplicates": {
+    "policy": "group",
+    "rows_removed": 0,
+    "extra_copies": 1081,
+    "fraud_extra_copies": 19,
+    "duplicate_groups": 773,
+    "rows_in_duplicate_groups": 1854,
+    "fraud_rows_in_duplicate_groups": 32,
+    "largest_group_size": 18,
+    "label_conflict_groups": 0
+  },
+  "strategies": [
+    "class_weight",
+    "random_under_sampler",
+    "smote"
+  ],
+  "models": [
+    "decision_tree",
+    "logistic_regression",
+    "random_forest",
+    "xgboost"
+  ],
+  "preprocessing_config_file": "reports/preprocessing_config.json",
+  "hyperparameters_file": "reports/model_hyperparameters.json",
+  "evaluation": {
+    "selection_split": "validation",
+    "decision_threshold": 0.5,
+    "test_set_evaluated": false
+  },
+  "validation_results": [
+    {
+      "Model": "logistic_regression",
+      "ImbalanceStrategy": "class_weight",
+      "Accuracy": 0.9762619611974366,
+      "Precision": 0.05708245243128964,
+      "Recall": 0.8526315789473684,
+      "F1": 0.10700132100396301,
+      "ROC-AUC": 0.9674119258751874,
+      "PR-AUC": 0.7062436613944498,
+      "True Negatives": 55522,
+      "False Positives": 1338,
+      "False Negatives": 14,
+      "True Positives": 81
+    },
+    {
+      "Model": "decision_tree",
+      "ImbalanceStrategy": "class_weight",
+      "Accuracy": 0.9941708366254061,
+      "Precision": 0.1906005221932115,
+      "Recall": 0.7684210526315789,
+      "F1": 0.3054393305439331,
+      "ROC-AUC": 0.8832433308032656,
+      "PR-AUC": 0.5184550245915142,
+      "True Negatives": 56550,
+      "False Positives": 310,
+      "False Negatives": 22,
+      "True Positives": 73
+    },
+    {
+      "Model": "random_forest",
+      "ImbalanceStrategy": "class_weight",
+      "Accuracy": 0.9994557106487578,
+      "Precision": 0.9444444444444444,
+      "Recall": 0.7157894736842105,
+      "F1": 0.8143712574850299,
+      "ROC-AUC": 0.9138727622785419,
+      "PR-AUC": 0.7897979056807192,
+      "True Negatives": 56856,
+      "False Positives": 4,
+      "False Negatives": 27,
+      "True Positives": 68
+    },
+    {
+      "Model": "xgboost",
+      "ImbalanceStrategy": "class_weight",
+      "Accuracy": 0.9991396716706171,
+      "Precision": 0.7211538461538461,
+      "Recall": 0.7894736842105263,
+      "F1": 0.7537688442211056,
+      "ROC-AUC": 0.9549589943906549,
+      "PR-AUC": 0.7943527754026104,
+      "True Negatives": 56831,
+      "False Positives": 29,
+      "False Negatives": 20,
+      "True Positives": 75
+    },
+    {
+      "Model": "logistic_regression",
+      "ImbalanceStrategy": "random_under_sampler",
+      "Accuracy": 0.9687648143271004,
+      "Precision": 0.044372294372294376,
+      "Recall": 0.8631578947368421,
+      "F1": 0.08440555841482245,
+      "ROC-AUC": 0.968710961364015,
+      "PR-AUC": 0.6908232863149849,
+      "True Negatives": 55094,
+      "False Positives": 1766,
+      "False Negatives": 13,
+      "True Positives": 82
+    },
+    {
+      "Model": "decision_tree",
+      "ImbalanceStrategy": "random_under_sampler",
+      "Accuracy": 0.9258713019050128,
+      "Precision": 0.019781242727484293,
+      "Recall": 0.8947368421052632,
+      "F1": 0.038706739526411654,
+      "ROC-AUC": 0.9103300812707111,
+      "PR-AUC": 0.01787458386098513,
+      "True Negatives": 52648,
+      "False Positives": 4212,
+      "False Negatives": 10,
+      "True Positives": 85
+    },
+    {
+      "Model": "random_forest",
+      "ImbalanceStrategy": "random_under_sampler",
+      "Accuracy": 0.9836362040207182,
+      "Precision": 0.0802407221664995,
+      "Recall": 0.8421052631578947,
+      "F1": 0.14652014652014653,
+      "ROC-AUC": 0.972522909454431,
+      "PR-AUC": 0.6879067933893165,
+      "True Negatives": 55943,
+      "False Positives": 917,
+      "False Negatives": 15,
+      "True Positives": 80
+    },
+    {
+      "Model": "xgboost",
+      "ImbalanceStrategy": "random_under_sampler",
+      "Accuracy": 0.9739443420244053,
+      "Precision": 0.05280103026400515,
+      "Recall": 0.8631578947368421,
+      "F1": 0.09951456310679611,
+      "ROC-AUC": 0.9735892404243109,
+      "PR-AUC": 0.6971656378868623,
+      "True Negatives": 55389,
+      "False Positives": 1471,
+      "False Negatives": 13,
+      "True Positives": 82
+    },
+    {
+      "Model": "logistic_regression",
+      "ImbalanceStrategy": "smote",
+      "Accuracy": 0.9752260556579756,
+      "Precision": 0.05480378890392422,
+      "Recall": 0.8526315789473684,
+      "F1": 0.10298792116973936,
+      "ROC-AUC": 0.966765925541959,
+      "PR-AUC": 0.7050791340193167,
+      "True Negatives": 55463,
+      "False Positives": 1397,
+      "False Negatives": 14,
+      "True Positives": 81
+    }
+  ],
+  "environment": {
+    "python": "3.14.6",
+    "platform": "Windows-11-10.0.26300-SP0",
+    "packages": {
+      "numpy": "2.5.3",
+      "pandas": "3.0.6",
+      "scikit-learn": "1.9.1",
+      "imbalanced-learn": "0.14.2",
+      "xgboost": "3.4.1",
+      "shap": "0.52.0",
+      "joblib": "1.6.0"
+    }
+  },
+  "git": {
+    "commit": "fa0a8f69fc55c991193da4852cbb19f1f097c1d7",
+    "uncommitted_changes": false
+  }
+}

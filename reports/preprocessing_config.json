@@ -1,0 +1,155 @@
+{
+  "feature_engineering": {
+    "amount_log": "log1p(max(Amount, 0))",
+    "hours_since_start_mod24": "(Time // 3600) % 24. Time is seconds since the first transaction in the dataset, so this is the hour within each 24-hour window counted from the first transaction. It is NOT the real hour of the day."
+  },
+  "input_columns": [
+    "Time",
+    "V1",
+    "V2",
+    "V3",
+    "V4",
+    "V5",
+    "V6",
+    "V7",
+    "V8",
+    "V9",
+    "V10",
+    "V11",
+    "V12",
+    "V13",
+    "V14",
+    "V15",
+    "V16",
+    "V17",
+    "V18",
+    "V19",
+    "V20",
+    "V21",
+    "V22",
+    "V23",
+    "V24",
+    "V25",
+    "V26",
+    "V27",
+    "V28",
+    "Amount",
+    "amount_log",
+    "hours_since_start_mod24"
+  ],
+  "column_transformer": {
+    "numeric": {
+      "columns": [
+        "Time",
+        "V1",
+        "V2",
+        "V3",
+        "V4",
+        "V5",
+        "V6",
+        "V7",
+        "V8",
+        "V9",
+        "V10",
+        "V11",
+        "V12",
+        "V13",
+        "V14",
+        "V15",
+        "V16",
+        "V17",
+        "V18",
+        "V19",
+        "V20",
+        "V21",
+        "V22",
+        "V23",
+        "V24",
+        "V25",
+        "V26",
+        "V27",
+        "V28",
+        "Amount",
+        "amount_log",
+        "hours_since_start_mod24"
+      ],
+      "steps": {
+        "imputer": {
+          "class": "SimpleImputer",
+          "params": {
+            "add_indicator": false,
+            "copy": true,
+            "fill_value": null,
+            "keep_empty_features": false,
+            "missing_values": NaN,
+            "strategy": "median"
+          }
+        },
+        "scaler": {
+          "class": "StandardScaler",
+          "params": {
+            "copy": true,
+            "with_mean": true,
+            "with_std": true
+          }
+        }
+      }
+    },
+    "categorical": {
+      "columns": [],
+      "steps": {
+        "imputer": {
+          "class": "SimpleImputer",
+          "params": {
+            "add_indicator": false,
+            "copy": true,
+            "fill_value": null,
+            "keep_empty_features": false,
+            "missing_values": NaN,
+            "strategy": "most_frequent"
+          }
+        },
+        "onehot": {
+          "class": "OneHotEncoder",
+          "params": {
+            "categories": "auto",
+            "drop": null,
+            "dtype": "<class 'numpy.float64'>",
+            "feature_name_combiner": "concat",
+            "handle_unknown": "ignore",
+            "max_categories": null,
+            "min_frequency": null,
+            "sparse_output": true
+          }
+        }
+      }
+    },
+    "remainder": "drop"
+  },
+  "fitted_on": "training split only",
+  "duplicate_policy": "group",
+  "split_fractions": {
+    "train": 0.6,
+    "validation": 0.2,
+    "test": 0.2
+  },
+  "stratified_by": "Class",
+  "random_state": 42,
+  "imbalance_samplers": {
+    "class_weight": {
+      "class": null,
+      "note": "no resampling; imbalance handled by class weights"
+    },
+    "random_under_sampler": {
+      "class": "RandomUnderSampler",
+      "sampling_strategy": "auto",
+      "random_state": 42
+    },
+    "smote": {
+      "class": "SMOTE",
+      "sampling_strategy": "auto",
+      "k_neighbors": 5,
+      "random_state": 42
+    }
+  }
+}
