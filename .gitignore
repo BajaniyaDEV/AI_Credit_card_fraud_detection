@@ -16,17 +16,31 @@ env/
 # Jupyter
 .ipynb_checkpoints/
 
-# Local data and generated artifacts
+# Data: the labelled source is versioned as creditcard.csv.zip; everything
+# extracted or generated locally stays out of git.
 data/raw/*
 data/processed/*
-models/*
-reports/*
-
-# Keep project directories in version control
+data/batch/*
+data/exports/
+data/*.db
+Fraud Detection Dataset/
 !data/raw/.gitkeep
 !data/processed/.gitkeep
+!data/batch/.gitkeep
+
+# Model binaries are rebuilt with `python -m src.train`; metadata is versioned.
+models/*
 !models/.gitkeep
-!reports/.gitkeep
+!models/metadata.json
+
+# Reports (metrics, configs, split assignments, figures) ARE versioned so results
+# are reproducible from the repository. Only scratch output is ignored.
+reports/tmp/
+
+# Frontend build output and dependencies
+frontend/node_modules/
+frontend/.next/
+frontend/out/
 
 # Test and tooling caches
 .pytest_cache/
@@ -39,3 +53,5 @@ htmlcov/
 .DS_Store
 Thumbs.db
 .vscode/
+~$*
+reports/archive/
