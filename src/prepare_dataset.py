@@ -7,10 +7,10 @@ import json
 
 try:
 	from .data_loader import discover_csv, load_dataset
-	from .preprocessing import prepare_data, save_preprocessing_artifact
+	from .preprocessing import DUPLICATE_POLICIES, prepare_data, save_preprocessing_artifact
 except ImportError:
 	from data_loader import discover_csv, load_dataset
-	from preprocessing import prepare_data, save_preprocessing_artifact
+	from preprocessing import DUPLICATE_POLICIES, prepare_data, save_preprocessing_artifact
 
 
 def main() -> None:
@@ -18,9 +18,15 @@ def main() -> None:
 	parser.add_argument("--data", help="Path to one CSV; defaults to the only CSV in data/raw")
 	parser.add_argument("--target", help="Exact fraud target column name")
 	parser.add_argument("--artifact", default="models/preprocessing.joblib")
+	parser.add_argument(
+		"--duplicate-policy", choices=DUPLICATE_POLICIES, default="group",
+		help="How exact duplicate rows are handled (default: keep and split by group)",
+	)
 	args = parser.parse_args()
 	source = args.data or discover_csv()
-	prepared = prepare_data(load_dataset(source), target_column=args.target)
+	prepared = prepare_data(
+		load_dataset(source), target_column=args.target, duplicate_policy=args.duplicate_policy
+	)
 	save_preprocessing_artifact(prepared, args.artifact)
 	result = {
 		"source": str(source),
@@ -31,7 +37,10 @@ def main() -> None:
 			"validation": len(prepared["x_validation"]),
 			"test": len(prepared["x_test"]),
 		},
+		"duplicate_policy": prepared["duplicate_policy"],
 		"duplicate_rows_removed": prepared["duplicate_rows_removed"],
+		"duplicates": prepared["duplicate_summary"],
+		"split_distributions": prepared["split_distributions"],
 		"imbalance": prepared["imbalance"],
 		"artifact": args.artifact,
 	}

@@ -48,9 +48,15 @@ def prepare_model_splits(
 	data: pd.DataFrame,
 	target_column: str | None = None,
 	random_state: int = 42,
+	duplicate_policy: str = "group",
 ) -> dict[str, Any]:
 	"""Prepare raw splits and engineer each split independently."""
-	prepared = prepare_data(data, target_column=target_column, random_state=random_state)
+	prepared = prepare_data(
+		data,
+		target_column=target_column,
+		random_state=random_state,
+		duplicate_policy=duplicate_policy,
+	)
 	train_features = engineer_features(prepared["x_train"])
 	validation_features = engineer_features(prepared["x_validation"])
 	test_features = engineer_features(prepared["x_test"])
@@ -121,8 +127,9 @@ def save_confusion_matrix(metrics: dict[str, Any], title: str, output_path: str 
 def save_curve_plots(
 	curves: Iterable[dict[str, Any]],
 	output_dir: str | Path,
+	split_name: str = "validation",
 ) -> None:
-	"""Save ROC and precision-recall curves for final test predictions."""
+	"""Save ROC and precision-recall curves for one evaluation split."""
 	output_path = Path(output_dir)
 	output_path.mkdir(parents=True, exist_ok=True)
 	roc_figure, roc_axis = plt.subplots(figsize=(8, 6))
@@ -134,8 +141,8 @@ def save_curve_plots(
 		roc_axis.plot(false_positive_rate, true_positive_rate, label=f"{label} (AUC={curve['ROC-AUC']:.3f})")
 		pr_axis.plot(recall, precision, label=f"{label} (AP={curve['PR-AUC']:.3f})")
 	roc_axis.plot([0, 1], [0, 1], "k--", linewidth=1)
-	roc_axis.set(title="ROC curves", xlabel="False positive rate", ylabel="True positive rate")
-	pr_axis.set(title="Precision-recall curves", xlabel="Recall", ylabel="Precision")
+	roc_axis.set(title=f"ROC curves ({split_name} split)", xlabel="False positive rate", ylabel="True positive rate")
+	pr_axis.set(title=f"Precision-recall curves ({split_name} split)", xlabel="Recall", ylabel="Precision")
 	for axis in (roc_axis, pr_axis):
 		axis.legend(fontsize="small")
 		axis.grid(alpha=0.25)
@@ -147,7 +154,9 @@ def save_curve_plots(
 	plt.close(pr_figure)
 
 
-def save_metric_comparison(results: pd.DataFrame, output_path: str | Path) -> None:
+def save_metric_comparison(
+	results: pd.DataFrame, output_path: str | Path, split_name: str = "validation"
+) -> None:
 	"""Save a compact comparison plot focused on fraud detection metrics."""
 	long_results = results.melt(
 		id_vars=["Model", "ImbalanceStrategy"],
@@ -160,7 +169,7 @@ def save_metric_comparison(results: pd.DataFrame, output_path: str | Path) -> No
 	)
 	figure, axis = plt.subplots(figsize=(max(10, len(results) * 0.65), 6))
 	sns.barplot(data=long_results, x="Experiment", y="Score", hue="Metric", ax=axis)
-	axis.set_title("Fraud detection metric comparison on the final test set")
+	axis.set_title(f"Fraud-class metrics on the {split_name} split (threshold 0.5)")
 	axis.set_xlabel("")
 	axis.set_ylabel("Score")
 	axis.tick_params(axis="x", rotation=70)
