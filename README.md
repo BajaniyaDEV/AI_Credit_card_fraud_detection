@@ -6,24 +6,148 @@ precision, recall, F1-score, ROC-AUC, PR-AUC, and confusion matrices over accura
 
 ## Project Status
 
-Phase 5: dataset ingestion, exploratory analysis, leakage-safe preprocessing, imbalance
-experiments, model comparison, evaluation reports, and model artifacts are implemented.
+The academic ML pipeline and the first integrated FraudSignal application are implemented.
+The system currently connects model artifacts, threshold-aware prediction, FastAPI, a Next.js
+dashboard, local prediction persistence, signal history, review status updates, model metrics,
+and local SHAP explanations.
 
-Remaining work includes threshold tuning, SHAP explainability, REST API integration, and
-dashboard development.
+The remaining work is production hardening and richer analyst workflow: authentication and
+roles, a dedicated review-queue screen, frontend SHAP visualizations, batch scoring, model
+registry and approval, monitoring, CI/CD, and cloud deployment. The current application is a
+local academic demonstration and must not be presented as a live banking decision system.
 
 ## Structure
 
 ```text
-data/raw/          Source datasets (not committed)
+data/raw/          Labelled source dataset, extracted from creditcard.csv.zip (not committed)
+data/batch/        Unlabelled CSVs for batch scoring (not committed)
 data/processed/    Generated datasets (not committed)
+docs/              Research log and report material
 notebooks/         Reproducible analysis and experiment notebooks
 src/               Reusable preprocessing, feature, training, and inference code
 models/            Persisted model artifacts (not committed)
-reports/           Generated metrics and figures (not committed)
+reports/           Metrics, split assignments, configs and figures (committed)
 app/               Application entry points
 tests/             Automated tests
 ```
+
+## System workflow in simple words
+
+The project has two connected workflows. The first workflow learns from old transactions
+and saves trained models. The second workflow uses one of those saved models to check a
+new transaction.
+
+```mermaid
+flowchart TD
+	subgraph TRAIN[1. Teach the system]
+		A[CSV transaction data<br/>data/raw/] --> B[Check the data<br/>src/validate_dataset.py]
+		B --> C[Clean and prepare data<br/>src/prepare_dataset.py]
+		C --> D[Split into train, validation, and test data]
+		D --> E[Train several models<br/>src/train.py]
+		E --> F[Compare model results<br/>precision, recall, F1, PR-AUC]
+		F --> G[Save the best model files<br/>models/]
+	end
+
+	subgraph USE[2. Check a new transaction]
+		H[New transaction<br/>CSV upload or form] --> I[Create the same features<br/>src/features.py]
+		I --> J[Load a saved model<br/>src/predict.py]
+		J --> K[Calculate fraud probability]
+		K --> L[Apply the selected threshold<br/>src/thresholding.py]
+		L --> M{Decision}
+		M -->|High enough| N[FRAUD]
+		M -->|Lower| O[LEGITIMATE]
+	end
+
+	G --> J
+	P[Streamlit dashboard<br/>app/app.py] --> H
+	M --> P
+	G --> Q[Evaluate and explain results<br/>src/evaluate.py and src/explainability.py]
+	Q --> R[Reports and charts<br/>reports/]
+```
+
+### Main components
+
+- `data/`: the original transaction data and prepared datasets.
+- `src/`: the system's working parts: loading data, cleaning it, creating features,
+  training models, predicting, setting thresholds, evaluating, and explaining results.
+- `models/`: saved model files. They let the app make predictions without training again.
+- `reports/`: scores, comparisons, threshold results, and charts used to understand model
+  quality.
+- `app/`: the Streamlit dashboard where a user enters or uploads a transaction.
+- `notebooks/`: step-by-step experiments for exploring the data and testing ideas.
+- `tests/`: automated checks that help confirm each component behaves correctly.
+
+### What happens during one prediction?
+
+1. The dashboard receives one transaction from a form or CSV upload.
+2. The transaction is changed into the same feature format used during training.
+3. A saved model calculates the probability that the transaction is fraud.
+4. A model-specific threshold turns that probability into `FRAUD` or `LEGITIMATE`.
+5. The dashboard shows the result, probability, threshold, and simple risk factors.
+
+## Integrated application
+
+The current application is connected end to end for local development:
+
+- `frontend/`: Next.js dashboard for submitting a canonical transaction and viewing the result.
+- `backend/`: FastAPI service for health checks, metadata, predictions, history, and review states.
+- `backend/database.py`: SQLAlchemy persistence. SQLite is the default local database; PostgreSQL
+	is used by Docker Compose and is the recommended hosted database.
+- `models/`: the approved model artifact used by the API. The API does not expose arbitrary model
+	file selection to clients.
+
+Run the backend from the project root:
+
+```powershell
+.\.venv\Scripts\python.exe -m uvicorn backend.main:app --reload --port 8000
+```
+
+Run the frontend in a second terminal:
+
+```powershell
+Set-Location frontend
+npm.cmd install
+npm.cmd run dev
+```
+
+Open `http://localhost:3000`. The API documentation is available at
+`http://localhost:8000/docs`.
+
+### Batch CSV scoring
+
+The Transactions view accepts a CSV with any number of rows in the local environment. The file
+must contain exactly `Time`, `V1` through `V28`, and `Amount`; do not include `Class`, because
+it is the target the model predicts. The dashboard creates a background job through
+`POST /predict/batch/jobs`, polls `GET /predict/batch/jobs/{job_id}`, and downloads the result
+from `GET /predict/batch/jobs/{job_id}/download` after completion. Set `BATCH_MAX_ROWS` when a
+hosted environment needs an explicit request limit. Local job state is in memory and is lost if
+the API restarts.
+
+An unlabelled copy of the dataset for batch scoring belongs in `data/batch/` (for example
+`data/batch/creditcard_unlabelled.csv`). Never remove `Class` from `data/raw/creditcard.csv`,
+because training, threshold selection and the demo samples need the labels. Labeled demo samples
+are unavailable when the active raw CSV has no `Class` column; the application reports that
+honestly instead of fabricating labels.
+
+To run the API and PostgreSQL together with containers:
+
+```powershell
+docker compose up --build
+```
+
+Authentication and role-based access are available when `AUTH_REQUIRED=true`. Use
+`POST /auth/login` with a JSON body containing the configured `analyst` or `admin`
+credentials and send the
+returned bearer token to protected operational endpoints. Model artifacts are tracked in
+`/models` and administrator approval is recorded through `/models/{id}/approve`; the
+currently configured artifact is seeded as the local approved model. `/monitoring` reports
+prediction volume, fraud rate, mean probability, and whether enough data exists for drift
+monitoring. These are operational safeguards for the academic demo, not a banking control.
+
+GitHub Actions in `.github/workflows/ci.yml` runs the backend tests and frontend production
+build on pushes and pull requests. Before cloud deployment, replace local credentials,
+configure a managed database, add secret storage, TLS, token expiry/rotation, structured
+logging, and a real baseline-based drift detector.
 
 ## Setup
 
@@ -44,73 +168,165 @@ python -m pip --version
 python -c "import numpy, pandas, sklearn, imblearn, xgboost, shap, fastapi, streamlit; print('Environment OK')"
 ```
 
-## Dataset validation and analysis
+## Dataset
 
-Place exactly one CSV in `data/raw/`, or pass a CSV path explicitly. The loader identifies
-the target only from an exact `is_fraud`, `fraud`, `class`, `label`, or `target` column name;
-otherwise it fails and asks for `--target` rather than guessing.
-
-Validate and print the filename, shape, schema, missing values, duplicates, target, and class
-distribution without training a model:
+The labelled source data is versioned as `creditcard.csv.zip` (284,807 transactions, 31
+columns, SHA-256 of the extracted CSV:
+`76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89`). Extract it once:
 
 ```powershell
-python -m src.validate_dataset
-python -m src.validate_dataset --data data/raw/your_file.csv --target your_label
+Expand-Archive creditcard.csv.zip -DestinationPath data/raw
 ```
 
-Run the EDA notebook at `notebooks/06_eda.ipynb`. It discovers the actual numeric and
-amount-like columns at runtime and does not train models.
+`data/raw/` must contain only the labelled `creditcard.csv`. Unlabelled files for batch
+scoring belong in `data/batch/`, and dashboard exports in `data/exports/`.
 
-Prepare train/validation/test splits and save a train-fitted preprocessing artifact:
+The target is `Class`: 284,315 legitimate and 492 fraudulent transactions (0.173% fraud).
+
+### What the `Time` column means
+
+`Time` is the number of **seconds elapsed since the first transaction in the dataset**. The
+data covers about 48 hours (maximum 172,792 s). It is **not clock time**: the dataset does not
+say when the first transaction happened, so the real hour of the day and day of the week are
+unknown.
+
+The only time feature derived from it is `hours_since_start_mod24 = (Time // 3600) % 24`, the
+hour within each 24-hour window counted from the first transaction. It must not be described
+or interpreted as the hour of the day. Calendar features (`transaction_hour`,
+`transaction_day_of_week`) are created only when a dataset contains real timestamps.
+
+### Exact duplicate rows
+
+The data contains **1,081 extra copies** of earlier rows: 773 groups of identical rows
+(1,854 rows in total, group sizes 2-18). 19 of the extra copies are fraud, and no group has
+conflicting labels. Identical rows share the same second, amount, and all 28 PCA components.
+
+Because the anonymised data cannot show whether these are recording errors or genuinely
+repeated transactions (for example a retried card payment), the project does **not** assume
+they are errors:
+
+- **Kept and flagged.** Every row is kept; `is_duplicate` and `duplicate_group` are saved in
+  `reports/split_assignments.csv.gz`. The flag is not used as a model feature.
+- **Split by group.** Identical rows always go to the same split, so a copy in training can
+  never appear in validation or test (the leakage risk duplicates actually create).
+- **Sensitivity check.** `python -m src.duplicate_analysis` trains the logistic regression
+  baseline under three policies and scores each on validation:
+
+| Policy | Rows removed | Validation rows with an identical copy in train | Validation PR-AUC |
+|---|---|---|---|
+| `group` (used) | 0 | 0 | 0.706 |
+| `remove` | 1,081 | 0 | 0.702 |
+| `keep`, row-level split | 0 | 297 (4 fraud) | 0.684 |
+
+Results are in `reports/duplicate_analysis.csv`. Grouping and removal give almost the same
+result; a naive row-level split leaks 297 rows into validation.
+
+## Data split
+
+A two-stage stratified split on duplicate groups (seed 42) gives 60% train, 20% validation and
+20% test:
+
+| Split | Rows | Non-fraud | Fraud | Fraud rate |
+|---|---|---|---|---|
+| Train | 170,901 | 170,601 | 300 | 0.176% |
+| Validation | 56,955 | 56,860 | 95 | 0.167% |
+| Test | 56,951 | 56,854 | 97 | 0.170% |
+
+The exact assignment of every source row is saved in `reports/split_assignments.csv.gz`
+(`row_index` is the 0-based data row in `creditcard.csv`). A SHA-256 fingerprint of that
+mapping is stored in `reports/experiment_config.json`; threshold analysis and evaluation
+recreate the split and stop with an error if it does not match.
+
+### Test set policy
+
+**Model selection uses the validation split only.** The test split is created so that it is
+never trained on, but no model is scored on it until the final comparison. Scoring the test
+split requires an explicit flag:
 
 ```powershell
-python -m src.prepare_dataset --data data/raw/your_file.csv --target your_label
+.\.venv\Scripts\python.exe -m src.train --final-evaluation          # final comparison only
+.\.venv\Scripts\python.exe -m src.thresholding --final-evaluation
+.\.venv\Scripts\python.exe -m src.evaluate --split test --final-evaluation
 ```
 
-The preprocessing removes exact duplicates before splitting, drops rows with missing target
-values, imputes and encodes features inside a scikit-learn pipeline, and fits the artifact on
-training data only. The default imbalance recommendation is `class_weight`, because it keeps
-all observations and avoids synthetic examples before the feature schema and minority class
-behavior have been studied. `RandomUnderSampler` and `SMOTE` are available through
-`build_sampling_pipeline` for controlled training-fold experiments later; neither is applied
-by the preparation command.
+Without the flag, `src.evaluate` refuses `--split test`.
+
+## Reproducing the results
+
+```powershell
+.\.venv\Scripts\python.exe -m src.validate_dataset        # schema, duplicates, class balance
+.\.venv\Scripts\python.exe -m src.train                   # all models, validation metrics
+.\.venv\Scripts\python.exe -m src.thresholding            # validation-only threshold selection
+.\.venv\Scripts\python.exe -m src.duplicate_analysis      # duplicate sensitivity check
+.\.venv\Scripts\python.exe -m pytest -v --junitxml=reports/test_results.xml
+```
+
+Train only the logistic regression baseline with
+`python -m src.train --models logistic_regression --strategies class_weight`.
+
+Every run saves:
+
+| File | Contents |
+|---|---|
+| `reports/experiment_config.json` | data SHA-256, seed, split fractions and fingerprint, duplicate summary, validation results, package versions, git commit |
+| `reports/split_assignments.csv.gz` | split, duplicate group and duplicate flag for every source row |
+| `reports/split_summary.csv` | rows, fraud and non-fraud counts per split |
+| `reports/preprocessing_config.json` | engineered features, imputer/scaler/encoder settings, sampler settings |
+| `reports/model_hyperparameters.json` | full `get_params()` of every estimator |
+| `reports/validation_comparison.csv` | validation metrics for every experiment at threshold 0.5 |
+| `reports/baseline_logistic_regression.json` | the baseline's validation metrics and confusion matrix |
+| `reports/run_history.jsonl` | one line appended per run (machine-readable research log) |
+| `requirements-lock.txt` | exact package versions used |
+
+The written research log is `docs/research_log.md`.
 
 ## Model training and comparison
 
-The included `creditcard.csv` dataset contains 284,807 transactions and 31 columns. The
-target is `Class`: 284,315 legitimate transactions and 492 fraudulent transactions. Exact
-duplicate rows (1,081 in this dataset) are removed before splitting because they can otherwise
-inflate evaluation results when copies cross a split boundary.
+Numeric values are median-imputed and scaled, and categorical values are mode-imputed and
+one-hot encoded. All of these are fitted on the training split only. The comparison tests
+`class_weight`, `random_under_sampler` and `smote`. Samplers run only inside the training
+pipeline, so validation and test distributions are unchanged. SMOTE is applied only to the
+logistic regression baseline, because synthetic training sets make tree ensembles much more
+expensive.
 
-Run the complete comparison from the project root:
+The models are Logistic Regression (the first, simple baseline), Decision Tree, Random Forest
+and XGBoost. They are compared on fraud-class precision, recall, F1, PR-AUC, ROC-AUC and
+confusion-matrix counts. Accuracy is not used for selection.
 
-```powershell
-.\.venv\Scripts\python.exe -m src.train
-```
+**Baseline: logistic regression, `class_weight="balanced"`, validation split, threshold 0.5**
 
-Training uses a fixed random state of 42 and stratified train/validation/test partitions.
-Numeric values are median-imputed and scaled; categorical values are mode-imputed and
-one-hot encoded. Each model has its own train-fitted preprocessing pipeline. The comparison
-tests `class_weight`, `random_under_sampler`, and `smote`; samplers run only inside the
-training pipeline, so validation and final test distributions remain unchanged. SMOTE is
-applied to the Logistic Regression baseline as a controlled comparison because synthetic
-training sets make tree ensembles substantially more resource-intensive.
+| Precision | Recall | F1 | PR-AUC | TP | FP | TN | FN |
+|---|---|---|---|---|---|---|---|
+| 0.057 | 0.853 | 0.107 | 0.706 | 81 | 1,338 | 55,522 | 14 |
 
-The models are Logistic Regression, Decision Tree, Random Forest, and XGBoost when XGBoost
-is installed. Results are compared using accuracy, fraud precision, fraud recall, F1, ROC-AUC,
-PR-AUC, and confusion-matrix counts. Accuracy is not used as the sole selection criterion.
+The baseline catches most fraud but raises about 17 false alarms per detected fraud. That gap
+is what the stronger models are compared against.
 
-Outputs are written to:
+Figures are written to `reports/figures/validation/` (confusion matrices, ROC and
+precision-recall curves, metric comparison).
 
-- `reports/model_comparison.csv`: final test comparison table.
-- `reports/validation_comparison.csv`: validation metrics for experiment review.
-- `reports/figures/`: confusion matrices, ROC curves, precision-recall curves, and metric comparison.
-- `reports/experiment_config.json`: source, split distributions, random state, and experiment results.
-- `models/*__*.joblib`: fitted model pipelines containing preprocessing and the estimator.
-- `models/preprocessing.joblib`: fitted preprocessing artifact and feature metadata.
+## Model Explainability
 
-Evaluate saved artifacts again with:
+SHAP shows how the fitted class-weighted Random Forest and XGBoost pipelines distribute
+their predictions across the transformed model inputs (for example `numeric__V14`). Global
+plots use a reproducible, class-balanced sample of 1,000 rows from the **validation** split,
+so the test split stays untouched. Plots are saved under `reports/figures/shap/`.
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.evaluate
+.\.venv\Scripts\python.exe -c "from src.explainability import generate_global_explanations; generate_global_explanations('models/random_forest__class_weight.joblib')"
 ```
+
+SHAP values describe model attribution, not causes. They can be affected by correlated
+features, preprocessing, sampling and model uncertainty.
+
+## Classification Threshold
+
+A threshold of 0.5 is not automatically right for rare-class fraud detection. The threshold
+analysis scores 0.05 to 0.99 on the **validation** split. It reports precision, recall, F1,
+false positives and false negatives, and records three operating points: `f1`, `high_recall`
+(recall at or above 0.90) and `precision` (precision at or above 0.80).
+
+The current F1 operating points, chosen on validation only, are Random Forest `0.23`
+(validation precision 0.925, recall 0.779) and XGBoost `0.82` (validation precision 0.872,
+recall 0.789). They are saved in `reports/threshold_config.json`, which `src.predict`,
+the API and the dashboards read. Business-cost-based threshold tuning remains future work.

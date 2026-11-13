@@ -55,7 +55,7 @@ def git_state() -> dict[str, Any]:
 		).stdout.strip()
 		dirty = bool(
 			subprocess.run(
-				["git", "status", "--porcelain"],
+				["git", "status", "--porcelain", "--untracked-files=no"],
 				cwd=PROJECT_ROOT, capture_output=True, text=True, check=True,
 			).stdout.strip()
 		)
