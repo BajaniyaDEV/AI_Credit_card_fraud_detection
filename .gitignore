@@ -55,3 +55,4 @@ Thumbs.db
 .vscode/
 ~$*
 reports/archive/
+*.tsbuildinfo

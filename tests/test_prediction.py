@@ -24,5 +24,7 @@ def test_prediction_output_has_expected_contract(small_dataset, tmp_path) -> Non
 	)
 
 	assert result["prediction"] in {"FRAUD", "LEGITIMATE"}
+	assert result["final_classification"] == result["prediction"]
 	assert 0.0 <= result["fraud_probability"] <= 1.0
+	assert 0.0 <= result["threshold"] <= 1.0
 	assert isinstance(result["risk_factors"], list)

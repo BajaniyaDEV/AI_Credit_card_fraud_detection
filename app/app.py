@@ -1,41 +1,62 @@
 """Streamlit dashboard for interactive fraud predictions."""
 
 from pathlib import Path
+import sys
 
 import pandas as pd
 import streamlit as st
 
+PROJECT_ROOT = Path(__file__).resolve().parents[1]
+if str(PROJECT_ROOT) not in sys.path:
+	sys.path.insert(0, str(PROJECT_ROOT))
+
 from src.predict import predict_transaction
+from src.schemas import RAW_TRANSACTION_COLUMNS, TransactionValidationError, validate_transaction_frame
 
 
 st.set_page_config(page_title="Fraud Detection Dashboard", page_icon="🔎", layout="centered")
 st.title("Credit Card Fraud Detection")
 st.caption("Score one transaction with the trained model and inspect the decision signals.")
 
-model_options = sorted(Path("models").glob("*.joblib"))
+MODEL_DIR = PROJECT_ROOT / "models"
+model_options = sorted(
+	path for path in MODEL_DIR.glob("*.joblib") if path.stem != "preprocessing"
+)
 if not model_options:
 	st.warning("No trained model found. Train a model first with: python src/train.py <csv-path>")
 	st.stop()
 
 model_path = st.selectbox("Model", model_options, format_func=lambda path: path.stem)
-uploaded_file = st.file_uploader("Upload one transaction as CSV", type=["csv"])
+input_mode = st.radio("Input", ["Upload CSV", "Enter values"], horizontal=True)
 
-if uploaded_file:
-	transaction_frame = pd.read_csv(uploaded_file)
-	if transaction_frame.empty:
-		st.error("The uploaded CSV has no rows.")
+if input_mode == "Upload CSV":
+	uploaded_file = st.file_uploader("Upload one transaction as CSV", type=["csv"])
+	if uploaded_file is None:
+		template = pd.DataFrame([{column: 0.0 for column in RAW_TRANSACTION_COLUMNS}])
+		st.download_button(
+			"Download CSV template",
+			template.to_csv(index=False),
+			"transaction_template.csv",
+			"text/csv",
+		)
+		st.info("Upload a CSV with one or more rows containing Time, V1-V28, and Amount.")
 		st.stop()
-	transaction = transaction_frame.iloc[0].to_dict()
-	st.dataframe(transaction_frame.head(1), use_container_width=True)
+	transaction_frame = pd.read_csv(uploaded_file)
+	try:
+		validated_frame = validate_transaction_frame(transaction_frame)
+	except TransactionValidationError as error:
+		st.error(str(error))
+		st.stop()
+	transaction = validated_frame.iloc[0].to_dict()
+	st.dataframe(validated_frame.head(1), use_container_width=True)
 else:
-	amount = st.number_input("Transaction amount", min_value=0.0, value=100.0, step=1.0)
-	merchant_category = st.text_input("Merchant category", value="general")
-	transaction_time = st.text_input("Transaction time", value="2026-09-26 14:30:00")
-	transaction = {
-		"amount": amount,
-		"merchant_category": merchant_category,
-		"transaction_time": transaction_time,
-	}
+	st.caption("The current model uses anonymized fields from the credit-card dataset.")
+	transaction = {}
+	for column_group in (RAW_TRANSACTION_COLUMNS[:15], RAW_TRANSACTION_COLUMNS[15:]):
+		columns = st.columns(3)
+		for index, column in enumerate(column_group):
+			with columns[index % 3]:
+				transaction[column] = st.number_input(column, value=0.0, key=column)
 
 if st.button("Analyze transaction", type="primary"):
 	try:
