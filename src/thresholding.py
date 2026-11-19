@@ -16,11 +16,39 @@ from sklearn.metrics import confusion_matrix
 try:
 	from .data_loader import discover_csv, load_dataset
 	from .modeling import evaluate_predictions, prepare_model_splits
-	from .reproducibility import append_run_history, display_path, load_experiment_config, verify_split
+	from .operating_point import (
+		DEFAULT_ALERT_BUDGET,
+		DEFAULT_BOOTSTRAP_ROUNDS,
+		DEFAULT_RECALL_GOAL,
+		SECONDS_PER_DAY,
+		compare_models,
+	)
+	from .reproducibility import (
+		append_run_history,
+		display_path,
+		file_sha256,
+		git_state,
+		load_experiment_config,
+		verify_split,
+	)
 except ImportError:
 	from data_loader import discover_csv, load_dataset
 	from modeling import evaluate_predictions, prepare_model_splits
-	from reproducibility import append_run_history, display_path, load_experiment_config, verify_split
+	from operating_point import (
+		DEFAULT_ALERT_BUDGET,
+		DEFAULT_BOOTSTRAP_ROUNDS,
+		DEFAULT_RECALL_GOAL,
+		SECONDS_PER_DAY,
+		compare_models,
+	)
+	from reproducibility import (
+		append_run_history,
+		display_path,
+		file_sha256,
+		git_state,
+		load_experiment_config,
+		verify_split,
+	)
 
 
 DEFAULT_THRESHOLD = 0.5
@@ -29,10 +57,17 @@ DEFAULT_STOP = 0.99
 DEFAULT_STEP = 0.01
 DEFAULT_RECALL_TARGET = 0.90
 DEFAULT_PRECISION_TARGET = 0.80
-PRIMARY_MODELS = (
-	"random_forest__class_weight.joblib",
-	"xgboost__class_weight.joblib",
-)
+SELECTION_LOCK_FILE = "final_model_selection.json"
+FINAL_RESULT_FILE = "final_test_result.json"
+
+
+def discover_models(models_dir: str | Path) -> tuple[str, ...]:
+	"""Return every saved model pipeline (the preprocessing artifact is not a model)."""
+	return tuple(
+		path.name
+		for path in sorted(Path(models_dir).glob("*.joblib"))
+		if path.name != "preprocessing.joblib"
+	)
 
 
 def validate_threshold(threshold: float) -> float:
@@ -192,20 +227,110 @@ def load_configured_threshold(
 	return validate_threshold(selected.get("threshold", default))
 
 
+def _plot_operating_points(
+	validation_scores: dict[str, np.ndarray],
+	y_validation: np.ndarray,
+	comparison: dict[str, Any],
+	recall_goal: float,
+	output_dir: str | Path,
+) -> None:
+	"""Workload curve (false alarms vs recall) and false alarms at the shared goal."""
+	output_path = Path(output_dir)
+	output_path.mkdir(parents=True, exist_ok=True)
+	truth = np.asarray(y_validation, dtype=int)
+	fraud_total = int(truth.sum())
+
+	figure, axis = plt.subplots(figsize=(9, 6))
+	for label, scores in validation_scores.items():
+		order = np.argsort(-scores, kind="stable")
+		caught = np.cumsum(truth[order])
+		false_alarms = np.cumsum(1 - truth[order])
+		axis.step(caught / fraud_total, np.maximum(false_alarms, 0.8), where="post", label=label)
+	axis.axvline(recall_goal, color="black", linestyle="--", linewidth=1, label=f"Recall goal {recall_goal:.2f}")
+	axis.set_yscale("log")
+	axis.set(
+		title=f"Validation false alarms needed for each recall level ({fraud_total} fraud cases)",
+		xlabel="Recall (share of validation fraud caught)",
+		ylabel="False alarms (log scale)",
+		xlim=(0.4, 1.0),
+	)
+	axis.grid(alpha=0.25, which="both")
+	axis.legend(fontsize=8)
+	figure.tight_layout()
+	figure.savefig(output_path / "false_alarms_vs_recall.png", dpi=160)
+	plt.close(figure)
+
+	table = comparison["table"]
+	goal = table[table["Operating goal"].str.startswith("recall")].sort_values("False Positives")
+	figure, axis = plt.subplots(figsize=(9, 5))
+	positions = np.arange(len(goal))
+	values = goal["False Positives"].to_numpy(dtype=float)
+	low = goal["False alarms bootstrap low"].to_numpy(dtype=float)
+	high = goal["False alarms bootstrap high"].to_numpy(dtype=float)
+	errors = np.vstack([np.clip(values - low, 0, None), np.clip(high - values, 0, None)])
+	axis.barh(positions, np.maximum(values, 0.8), xerr=errors, color="#4C78A8", capsize=3)
+	axis.set_yticks(positions, goal["Model"])
+	axis.invert_yaxis()
+	axis.set_xscale("log")
+	axis.set(
+		title=f"False alarms at each model's recall >= {recall_goal:.2f} threshold\n(validation, 95% stratified bootstrap interval at that threshold)",
+		xlabel="False alarms (log scale)",
+	)
+	axis.grid(alpha=0.25, axis="x", which="both")
+	figure.tight_layout()
+	figure.savefig(output_path / "false_alarms_at_recall_goal.png", dpi=160)
+	plt.close(figure)
+
+
+def load_selection_lock(reports_dir: str | Path = "reports") -> dict[str, Any] | None:
+	path = Path(reports_dir) / SELECTION_LOCK_FILE
+	if not path.is_file():
+		return None
+	return json.loads(path.read_text(encoding="utf-8"))
+
+
+def write_selection_lock(
+	reports_dir: str | Path,
+	selection: dict[str, Any],
+	allow_relock: bool = False,
+) -> Path:
+	"""Record the chosen model and threshold BEFORE the test split is scored.
+
+	Once the final test result exists the lock is frozen: changing the selection after
+	seeing test scores would turn the test set into another validation set.
+	"""
+	reports_path = Path(reports_dir)
+	path = reports_path / SELECTION_LOCK_FILE
+	if (reports_path / FINAL_RESULT_FILE).is_file() and not allow_relock:
+		raise RuntimeError(
+			f"{FINAL_RESULT_FILE} already exists, so the model selection is frozen. "
+			"Pass --allow-relock only if you will report the change and the extra test exposure."
+		)
+	previous = load_selection_lock(reports_path)
+	record = {**selection, "relocked_after_test": bool(allow_relock and (reports_path / FINAL_RESULT_FILE).is_file())}
+	if previous and previous.get("relocked_after_test"):
+		record["relocked_after_test"] = True
+	path.write_text(json.dumps(record, indent=2), encoding="utf-8")
+	return path
+
+
 def run_threshold_analysis(
 	data_path: str | Path | None = None,
 	models_dir: str | Path = "models",
 	reports_dir: str | Path = "reports",
-	model_names: tuple[str, ...] = PRIMARY_MODELS,
+	model_names: tuple[str, ...] | None = None,
 	random_state: int | None = None,
 	recall_target: float = DEFAULT_RECALL_TARGET,
 	precision_target: float = DEFAULT_PRECISION_TARGET,
-	final_evaluation: bool = False,
+	recall_goal: float = DEFAULT_RECALL_GOAL,
+	alert_budget: int = DEFAULT_ALERT_BUDGET,
+	bootstrap_rounds: int = DEFAULT_BOOTSTRAP_ROUNDS,
+	allow_relock: bool = False,
 ) -> dict[str, Any]:
-	"""Select thresholds on the validation split.
+	"""Compare every saved model on the VALIDATION split under one shared operating goal.
 
-	The test split is scored only when ``final_evaluation`` is True, and then only at
-	0.5 and at the threshold already chosen on validation.
+	The test split is never scored here; see ``src.final_evaluation`` for the one-time
+	final test run of the locked selection.
 	"""
 	source = Path(data_path) if data_path else discover_csv()
 	data = load_dataset(source)
@@ -219,12 +344,21 @@ def run_threshold_analysis(
 		data, random_state=random_state, duplicate_policy=duplicate_policy
 	)
 	verify_split(prepared, experiment)
+	model_names = model_names or discover_models(models_path)
+	if not model_names:
+		raise FileNotFoundError(f"No model artifacts found in {models_path}")
 	figure_path = reports_path / "figures" / "threshold"
 	figure_path.mkdir(parents=True, exist_ok=True)
+	y_validation = np.asarray(prepared["y_validation"], dtype=int)
+
+	# Workload is also expressed per day at the full dataset's volume.
+	time_span_days = float(data["Time"].max() - data["Time"].min()) / SECONDS_PER_DAY if "Time" in data else 0.0
+	transactions_per_day = len(data) / time_span_days if time_span_days > 0 else None
+
 	validation_tables: dict[str, pd.DataFrame] = {}
+	validation_scores: dict[str, np.ndarray] = {}
 	validation_rows: list[dict[str, Any]] = []
-	comparison_rows: list[dict[str, Any]] = []
-	operating_points: dict[str, dict[str, Any]] = {}
+	f1_points: dict[str, dict[str, Any]] = {}
 
 	for model_name in model_names:
 		model_path = models_path / model_name
@@ -232,78 +366,133 @@ def run_threshold_analysis(
 			raise FileNotFoundError(f"Required threshold model artifact not found: {model_path}")
 		model = joblib.load(model_path)
 		validation_probabilities = model.predict_proba(prepared["x_validation"])[:, 1]
-		validation_table = evaluate_thresholds(
-			prepared["y_validation"], validation_probabilities
-		)
 		label = model_path.stem
+		validation_scores[label] = validation_probabilities
+		validation_table = evaluate_thresholds(y_validation, validation_probabilities)
 		validation_tables[label] = validation_table
 		for row in validation_table.to_dict(orient="records"):
 			validation_rows.append({"Model": label, "Split": "validation", **row})
-		f1_point = select_threshold(
-			validation_table,
-			"f1",
-			recall_target=recall_target,
-			precision_target=precision_target,
-		)
-		high_recall_point = select_threshold(
-			validation_table,
-			"high_recall",
-			recall_target=recall_target,
-			precision_target=precision_target,
-		)
-		precision_point = select_threshold(
-			validation_table,
-			"precision",
-			recall_target=recall_target,
-			precision_target=precision_target,
-		)
-		operating_points[model_name] = {
-			"objective": "f1",
-			"threshold": f1_point["threshold"],
-			"validation_f1": f1_point["F1"],
-			"validation_precision": f1_point["Precision"],
-			"validation_recall": f1_point["Recall"],
-		}
-		for point in (f1_point, high_recall_point, precision_point):
-			validation_rows.append(
-				{
-					"Model": label,
-					"Split": "validation_selection",
-					**point,
-				}
+		for objective in ("f1", "high_recall", "precision"):
+			point = select_threshold(
+				validation_table,
+				objective,
+				recall_target=recall_target,
+				precision_target=precision_target,
 			)
-		if not final_evaluation:
+			if objective == "f1":
+				f1_points[label] = point
+			validation_rows.append({"Model": label, "Split": "validation_selection", **point})
+
+	comparison = compare_models(
+		y_validation,
+		validation_scores,
+		recall_target=recall_goal,
+		alert_budget=alert_budget,
+		transactions_per_day=transactions_per_day,
+		rounds=bootstrap_rounds,
+		random_state=random_state,
+	)
+	comparison_table = comparison["table"]
+	comparison_table.insert(1, "Split", "validation")
+	comparison_table.to_csv(reports_path / "operating_point_comparison.csv", index=False)
+
+	operating_points: dict[str, dict[str, Any]] = {}
+	goal_rows = comparison_table[comparison_table["Operating goal"].str.startswith("recall")]
+	for row in goal_rows.to_dict(orient="records"):
+		label = row["Model"]
+		if int(row["Alerts"]) == len(y_validation):
+			# Too few distinct scores: the goal would flag every transaction, which is not
+			# a usable operating point for the app, so keep the F1 threshold instead.
+			operating_points[f"{label}.joblib"] = {
+				"objective": "f1 (recall goal reachable only by flagging everything)",
+				"threshold": f1_points[label]["threshold"],
+				"validation_recall": f1_points[label]["Recall"],
+				"validation_precision": f1_points[label]["Precision"],
+				"validation_false_positives": int(f1_points[label]["False Positives"]),
+				"validation_alerts": int(
+					f1_points[label]["False Positives"] + f1_points[label]["True Positives"]
+				),
+				"f1_threshold_for_reference": f1_points[label]["threshold"],
+			}
 			continue
-		test_probabilities = model.predict_proba(prepared["x_test"])[:, 1]
-		selected_threshold = f1_point["threshold"]
-		for threshold_type, objective, threshold in (
-			("default", "none", DEFAULT_THRESHOLD),
-			("selected", "f1", selected_threshold),
-		):
-			metrics = calculate_threshold_metrics(
-				prepared["y_test"], test_probabilities, threshold
-			)
-			comparison_rows.append(
-				{
-					"Model": label,
-					"Split": "test",
-					"ThresholdType": threshold_type,
-					"Objective": objective,
-					**metrics,
-				}
-			)
+		operating_points[f"{label}.joblib"] = {
+			"objective": f"recall>={recall_goal:.2f}_fewest_alerts",
+			"threshold": float(row["threshold"]),
+			"validation_recall": row["Recall"],
+			"validation_precision": row["Precision"],
+			"validation_false_positives": int(row["False Positives"]),
+			"validation_alerts": int(row["Alerts"]),
+			"f1_threshold_for_reference": f1_points[label]["threshold"],
+		}
 
 	validation_frame = pd.DataFrame(validation_rows)
-	comparison_frame = pd.DataFrame(comparison_rows)
 	validation_frame.to_csv(reports_path / "threshold_validation.csv", index=False)
-	if final_evaluation:
-		comparison_frame.to_csv(reports_path / "final_test_thresholds.csv", index=False)
 	_plot_validation_curves(validation_tables, figure_path)
+	_plot_operating_points(validation_scores, y_validation, comparison, recall_goal, figure_path)
+
+	bootstrap = comparison["bootstrap"]
+	uncertainty = {
+		"split": "validation",
+		"validation_rows": int(len(y_validation)),
+		"validation_fraud_cases": int(y_validation.sum()),
+		"one_fraud_case_equals_recall_points": round(100 / int(y_validation.sum()), 2),
+		"recall_goal": recall_goal,
+		"alert_budget": alert_budget,
+		"transactions_per_day_full_volume": transactions_per_day,
+		"best_model": comparison["best_model"],
+		"runner_up": comparison["runner_up"],
+		"ranking_by_false_alarms_at_goal": comparison["ranking"],
+		"bootstrap": bootstrap,
+		"pairwise_false_alarm_difference_vs_best": comparison["pairwise_vs_best"],
+		"note": (
+			"Bootstrap is stratified (fraud and legitimate rows resampled separately) and paired "
+			"(same resample for every model). 'False alarms at goal' re-selects the threshold "
+			"inside each resample, so it includes threshold-selection noise."
+		),
+	}
+	(reports_path / "operating_point_uncertainty.json").write_text(
+		json.dumps(uncertainty, indent=2), encoding="utf-8"
+	)
+
+	best_label = comparison["best_model"]
+	best_row = goal_rows[goal_rows["Model"] == best_label].iloc[0]
+	selection = {
+		"locked_at_utc": pd.Timestamp.now(tz="UTC").isoformat(timespec="seconds"),
+		"selection_split": "validation",
+		"selection_rule": (
+			f"Among all {len(model_names)} trained models, the one needing the fewest validation "
+			f"false alarms to reach recall >= {recall_goal:.2f}; its threshold is the highest score "
+			"that meets that recall on validation."
+		),
+		"model": f"{best_label}.joblib",
+		"model_sha256": file_sha256(models_path / f"{best_label}.joblib"),
+		"threshold": float(best_row["threshold"]),
+		"recall_goal": recall_goal,
+		"validation": {
+			"recall": float(best_row["Recall"]),
+			"precision": float(best_row["Precision"]),
+			"true_positives": int(best_row["True Positives"]),
+			"false_positives": int(best_row["False Positives"]),
+			"alerts": int(best_row["Alerts"]),
+		},
+		"share_of_bootstrap_rounds_cheapest": bootstrap["models"][best_label]["share_of_rounds_cheapest"],
+		"split_fingerprint": experiment.get("split", {}).get("fingerprint"),
+		"git": git_state(),
+		"test_exposure_disclosure": (
+			"An earlier version of the pipeline printed test-set scores during development. "
+			"Those scores were discarded and were not used to choose any model or threshold; "
+			"this selection was made on the validation split only and locked before the final "
+			"test run. Because the test set was seen before, the final test result may still "
+			"be slightly optimistic and is reported with that caveat."
+		),
+	}
+	write_selection_lock(reports_path, selection, allow_relock=allow_relock)
+
 	configuration = {
 		"default_threshold": DEFAULT_THRESHOLD,
 		"selection_split": "validation",
 		"final_evaluation_split": "test",
-		"test_set_evaluated": final_evaluation,
+		"test_set_evaluated": (reports_path / FINAL_RESULT_FILE).is_file(),
 		"random_state": random_state,
 		"duplicate_policy": duplicate_policy,
 		"threshold_grid": {
@@ -311,8 +500,14 @@ def run_threshold_analysis(
 			"stop": DEFAULT_STOP,
 			"step": DEFAULT_STEP,
 		},
+		"operating_goal": {
+			"rule": f"recall >= {recall_goal:.2f} on validation with the fewest alerts",
+			"recall_goal": recall_goal,
+			"alert_budget_for_comparison": alert_budget,
+		},
 		"recall_target": recall_target,
 		"precision_target": precision_target,
+		"selected_model": f"{best_label}.joblib",
 		"operating_points": operating_points,
 		"source": display_path(source),
 	}
@@ -323,14 +518,19 @@ def run_threshold_analysis(
 		reports_path,
 		{
 			"command": "threshold_analysis",
-			"test_set_evaluated": final_evaluation,
-			"operating_points": operating_points,
+			"test_set_evaluated": False,
+			"recall_goal": recall_goal,
+			"selected_model": f"{best_label}.joblib",
+			"selected_threshold": float(best_row["threshold"]),
+			"ranking": comparison["ranking"],
 		},
 	)
 	return {
 		"configuration": configuration,
 		"validation": validation_frame,
-		"comparison": comparison_frame,
+		"comparison": comparison_table,
+		"uncertainty": uncertainty,
+		"selection": selection,
 	}
 
 
@@ -342,11 +542,13 @@ def main() -> None:
 	parser.add_argument("--random-state", type=int, default=None)
 	parser.add_argument("--recall-target", type=float, default=DEFAULT_RECALL_TARGET)
 	parser.add_argument("--precision-target", type=float, default=DEFAULT_PRECISION_TARGET)
-	parser.add_argument(
-		"--final-evaluation",
-		action="store_true",
-		help="Also score the selected thresholds on the TEST split. Use only once, at the end.",
-	)
+	parser.add_argument("--recall-goal", type=float, default=DEFAULT_RECALL_GOAL,
+		help="Shared operating goal: minimum validation recall (default 0.80).")
+	parser.add_argument("--alert-budget", type=int, default=DEFAULT_ALERT_BUDGET,
+		help="Secondary comparison: maximum validation alerts (default 100).")
+	parser.add_argument("--bootstrap-rounds", type=int, default=DEFAULT_BOOTSTRAP_ROUNDS)
+	parser.add_argument("--allow-relock", action="store_true",
+		help="Change the locked selection even though the final test result exists.")
 	args = parser.parse_args()
 	result = run_threshold_analysis(
 		args.data,
@@ -355,9 +557,15 @@ def main() -> None:
 		random_state=args.random_state,
 		recall_target=args.recall_target,
 		precision_target=args.precision_target,
-		final_evaluation=args.final_evaluation,
+		recall_goal=args.recall_goal,
+		alert_budget=args.alert_budget,
+		bootstrap_rounds=args.bootstrap_rounds,
+		allow_relock=args.allow_relock,
 	)
-	print(json.dumps(result["configuration"], indent=2))
+	columns = ["Model", "threshold", "Alerts", "True Positives", "False Positives", "Recall", "Precision"]
+	goal = result["comparison"]
+	print(goal[goal["Operating goal"].str.startswith("recall")][columns].sort_values("False Positives").to_string(index=False))
+	print(f"\nSelected (locked): {result['selection']['model']} at threshold {result['selection']['threshold']:.4f}")
 
 
 if __name__ == "__main__":

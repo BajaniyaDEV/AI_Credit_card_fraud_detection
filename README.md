@@ -240,23 +240,29 @@ recreate the split and stop with an error if it does not match.
 ### Test set policy
 
 **Model selection uses the validation split only.** The test split is created so that it is
-never trained on, but no model is scored on it until the final comparison. Scoring the test
-split requires an explicit flag:
+never trained on, but no model is scored on it until the final comparison.
+`src.thresholding` compares all models under one operating goal (recall ≥ 0.80 with the
+fewest alerts) and locks the chosen model and threshold in
+`reports/final_model_selection.json`. The final test run scores only that locked choice,
+once:
 
 ```powershell
-.\.venv\Scripts\python.exe -m src.train --final-evaluation          # final comparison only
-.\.venv\Scripts\python.exe -m src.thresholding --final-evaluation
-.\.venv\Scripts\python.exe -m src.evaluate --split test --final-evaluation
+.\.venv\Scripts\python.exe -m src.final_evaluation --final-evaluation   # the one final test run
 ```
 
-Without the flag, `src.evaluate` refuses `--split test`.
+It refuses to run without the lock, if the model file changed, or a second time (unless
+`--allow-rerun`, which is recorded). Other test-scoring commands also need the flag:
+`src.train --final-evaluation` and `src.evaluate --split test --final-evaluation`.
+
+Earlier development runs printed test scores. They were discarded and not used for any
+choice, and the final result is reported with that caveat (see `docs/report_sections.md` §8).
 
 ## Reproducing the results
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.validate_dataset        # schema, duplicates, class balance
 .\.venv\Scripts\python.exe -m src.train                   # all models, validation metrics
-.\.venv\Scripts\python.exe -m src.thresholding            # validation-only threshold selection
+.\.venv\Scripts\python.exe -m src.thresholding            # all models, shared goal, bootstrap, lock
 .\.venv\Scripts\python.exe -m src.duplicate_analysis      # duplicate sensitivity check
 .\.venv\Scripts\python.exe -m pytest -v --junitxml=reports/test_results.xml
 ```
@@ -321,12 +327,21 @@ features, preprocessing, sampling and model uncertainty.
 
 ## Classification Threshold
 
-A threshold of 0.5 is not automatically right for rare-class fraud detection. The threshold
-analysis scores 0.05 to 0.99 on the **validation** split. It reports precision, recall, F1,
-false positives and false negatives, and records three operating points: `f1`, `high_recall`
-(recall at or above 0.90) and `precision` (precision at or above 0.80).
+A threshold of 0.5 is not automatically right for rare-class fraud detection. At 0.5 the
+logistic regression baseline raises 1,338 false alarms on validation. `src.thresholding`
+compares **all 9 trained models on the validation split under one operating goal: catch at
+least 80% of fraud with the fewest alerts.** It also reports recall under a fixed budget of
+100 alerts, Wilson intervals and a stratified bootstrap, because validation has only 95
+fraud cases.
 
-The current F1 operating points, chosen on validation only, are Random Forest `0.23`
-(validation precision 0.925, recall 0.779) and XGBoost `0.82` (validation precision 0.872,
-recall 0.789). They are saved in `reports/threshold_config.json`, which `src.predict`,
-the API and the dashboards read. Business-cost-based threshold tuning remains future work.
+| Model (validation, recall ≥ 0.80) | Threshold | Alerts | False alarms (95% CI) |
+|---|---|---|---|
+| Random forest, class weights (deployed) | 0.10 | 92 | 16 (8–25) |
+| XGBoost, class weights | 0.38 | 121 | 45 (32–59) |
+| Logistic regression baseline | 0.98 | 166 | 90 (72–109) |
+
+Each model's goal threshold is saved in `reports/threshold_config.json`, which `src.predict`,
+the API and the dashboards read. Full tables: `reports/operating_point_comparison.csv` and
+`reports/operating_point_uncertainty.json`. The ranking of the random forest against XGBoost
+is not stable under resampling (see `docs/report_sections.md` §7). Business-cost-based
+threshold tuning remains future work.

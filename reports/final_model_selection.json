@@ -1,0 +1,24 @@
+{
+  "locked_at_utc": "2026-11-19T22:21:03+00:00",
+  "selection_split": "validation",
+  "selection_rule": "Among all 9 trained models, the one needing the fewest validation false alarms to reach recall >= 0.80; its threshold is the highest score that meets that recall on validation.",
+  "model": "random_forest__class_weight.joblib",
+  "model_sha256": "28f3e195e73ab91a4825e0095527685fe9be07df245c1d2c62458cd9b55a0781",
+  "threshold": 0.1,
+  "recall_goal": 0.8,
+  "validation": {
+    "recall": 0.8,
+    "precision": 0.8260869565217391,
+    "true_positives": 76,
+    "false_positives": 16,
+    "alerts": 92
+  },
+  "share_of_bootstrap_rounds_cheapest": 0.4219166666666666,
+  "split_fingerprint": "48eaf30dfd5d14ba73e0fdebb506f0eb03f02fbdf070d24812a65601ce15086b",
+  "git": {
+    "commit": "7784438a3a015b8d2ed5eb1b9179eebf12ce8114",
+    "uncommitted_changes": true
+  },
+  "test_exposure_disclosure": "An earlier version of the pipeline printed test-set scores during development. Those scores were discarded and were not used to choose any model or threshold; this selection was made on the validation split only and locked before the final test run. Because the test set was seen before, the final test result may still be slightly optimistic and is reported with that caveat.",
+  "relocked_after_test": false
+}

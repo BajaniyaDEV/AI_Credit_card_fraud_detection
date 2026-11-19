@@ -10,22 +10,95 @@
     "stop": 0.99,
     "step": 0.01
   },
+  "operating_goal": {
+    "rule": "recall >= 0.80 on validation with the fewest alerts",
+    "recall_goal": 0.8,
+    "alert_budget_for_comparison": 100
+  },
   "recall_target": 0.9,
   "precision_target": 0.8,
+  "selected_model": "random_forest__class_weight.joblib",
   "operating_points": {
+    "decision_tree__class_weight.joblib": {
+      "objective": "f1 (recall goal reachable only by flagging everything)",
+      "threshold": 0.98,
+      "validation_recall": 0.7157894736842105,
+      "validation_precision": 0.7010309278350515,
+      "validation_false_positives": 29,
+      "validation_alerts": 97,
+      "f1_threshold_for_reference": 0.98
+    },
+    "decision_tree__random_under_sampler.joblib": {
+      "objective": "recall>=0.80_fewest_alerts",
+      "threshold": 1.0,
+      "validation_recall": 0.8947368421052632,
+      "validation_precision": 0.019781242727484293,
+      "validation_false_positives": 4212,
+      "validation_alerts": 4297,
+      "f1_threshold_for_reference": 0.05
+    },
+    "logistic_regression__class_weight.joblib": {
+      "objective": "recall>=0.80_fewest_alerts",
+      "threshold": 0.9805749304387169,
+      "validation_recall": 0.8,
+      "validation_precision": 0.4578313253012048,
+      "validation_false_positives": 90,
+      "validation_alerts": 166,
+      "f1_threshold_for_reference": 0.99
+    },
+    "logistic_regression__random_under_sampler.joblib": {
+      "objective": "recall>=0.80_fewest_alerts",
+      "threshold": 0.9847508717091087,
+      "validation_recall": 0.8,
+      "validation_precision": 0.628099173553719,
+      "validation_false_positives": 45,
+      "validation_alerts": 121,
+      "f1_threshold_for_reference": 0.99
+    },
+    "logistic_regression__smote.joblib": {
+      "objective": "recall>=0.80_fewest_alerts",
+      "threshold": 0.9814273402476061,
+      "validation_recall": 0.8,
+      "validation_precision": 0.35348837209302325,
+      "validation_false_positives": 139,
+      "validation_alerts": 215,
+      "f1_threshold_for_reference": 0.99
+    },
     "random_forest__class_weight.joblib": {
-      "objective": "f1",
-      "threshold": 0.23,
-      "validation_f1": 0.8457142857142858,
-      "validation_precision": 0.925,
-      "validation_recall": 0.7789473684210526
+      "objective": "recall>=0.80_fewest_alerts",
+      "threshold": 0.1,
+      "validation_recall": 0.8,
+      "validation_precision": 0.8260869565217391,
+      "validation_false_positives": 16,
+      "validation_alerts": 92,
+      "f1_threshold_for_reference": 0.23
+    },
+    "random_forest__random_under_sampler.joblib": {
+      "objective": "recall>=0.80_fewest_alerts",
+      "threshold": 0.79,
+      "validation_recall": 0.8,
+      "validation_precision": 0.5428571428571428,
+      "validation_false_positives": 64,
+      "validation_alerts": 140,
+      "f1_threshold_for_reference": 0.9
     },
     "xgboost__class_weight.joblib": {
-      "objective": "f1",
-      "threshold": 0.82,
-      "validation_f1": 0.8287292817679558,
-      "validation_precision": 0.872093023255814,
-      "validation_recall": 0.7894736842105263
+      "objective": "recall>=0.80_fewest_alerts",
+      "threshold": 0.37571579217910767,
+      "validation_recall": 0.8,
+      "validation_precision": 0.628099173553719,
+      "validation_false_positives": 45,
+      "validation_alerts": 121,
+      "f1_threshold_for_reference": 0.82
+    },
+    "xgboost__random_under_sampler.joblib": {
+      "objective": "recall>=0.80_fewest_alerts",
+      "threshold": 0.9310809969902039,
+      "validation_recall": 0.8,
+      "validation_precision": 0.24516129032258063,
+      "validation_false_positives": 234,
+      "validation_alerts": 310,
+      "f1_threshold_for_reference": 0.99
     }
   },
   "source": "data/raw/creditcard.csv"

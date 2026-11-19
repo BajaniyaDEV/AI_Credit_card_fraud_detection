@@ -1,0 +1,308 @@
+{
+  "split": "validation",
+  "validation_rows": 56955,
+  "validation_fraud_cases": 95,
+  "one_fraud_case_equals_recall_points": 1.05,
+  "recall_goal": 0.8,
+  "alert_budget": 100,
+  "transactions_per_day_full_volume": 142410.09305986387,
+  "best_model": "random_forest__class_weight",
+  "runner_up": "logistic_regression__random_under_sampler",
+  "ranking_by_false_alarms_at_goal": [
+    "random_forest__class_weight",
+    "logistic_regression__random_under_sampler",
+    "xgboost__class_weight",
+    "random_forest__random_under_sampler",
+    "logistic_regression__class_weight",
+    "logistic_regression__smote",
+    "xgboost__random_under_sampler",
+    "decision_tree__random_under_sampler",
+    "decision_tree__class_weight"
+  ],
+  "bootstrap": {
+    "rounds": 1000,
+    "confidence": 0.95,
+    "random_state": 42,
+    "stratified": true,
+    "fraud_cases": 95,
+    "recall_target": 0.8,
+    "models": {
+      "decision_tree__class_weight": {
+        "recall_ci": [
+          1.0,
+          1.0
+        ],
+        "precision_ci": [
+          0.0016679834957422526,
+          0.0016679834957422526
+        ],
+        "false_positives_ci": [
+          56860.0,
+          56860.0
+        ],
+        "false_positives_at_goal_median": 56860.0,
+        "false_positives_at_goal_quartiles": [
+          331.0,
+          56860.0
+        ],
+        "false_positives_at_goal_ci": [
+          29.0,
+          56860.0
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 0.739,
+        "share_of_rounds_cheapest": 0.0
+      },
+      "decision_tree__random_under_sampler": {
+        "recall_ci": [
+          0.8315789473684211,
+          0.9473684210526315
+        ],
+        "precision_ci": [
+          0.018311941027146283,
+          0.021145201407831767
+        ],
+        "false_positives_ci": [
+          4093.0,
+          4333.05
+        ],
+        "false_positives_at_goal_median": 4212.0,
+        "false_positives_at_goal_quartiles": [
+          4170.0,
+          4249.0
+        ],
+        "false_positives_at_goal_ci": [
+          4093.0,
+          4336.05
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 1.0,
+        "share_of_rounds_cheapest": 0.0
+      },
+      "logistic_regression__class_weight": {
+        "recall_ci": [
+          0.7260526315789476,
+          0.8736842105263158
+        ],
+        "precision_ci": [
+          0.4,
+          0.5159339744390325
+        ],
+        "false_positives_ci": [
+          72.0,
+          109.0
+        ],
+        "false_positives_at_goal_median": 85.0,
+        "false_positives_at_goal_quartiles": [
+          20.0,
+          366.5
+        ],
+        "false_positives_at_goal_ci": [
+          7.975000000000023,
+          1894.7499999999993
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 0.048,
+        "share_of_rounds_cheapest": 0.006416666666666666
+      },
+      "logistic_regression__random_under_sampler": {
+        "recall_ci": [
+          0.7263157894736842,
+          0.8736842105263158
+        ],
+        "precision_ci": [
+          0.5609663710273467,
+          0.7047767857142857
+        ],
+        "false_positives_ci": [
+          32.0,
+          58.0
+        ],
+        "false_positives_at_goal_median": 43.0,
+        "false_positives_at_goal_quartiles": [
+          19.75,
+          168.25
+        ],
+        "false_positives_at_goal_ci": [
+          9.0,
+          2634.05
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 0.089,
+        "share_of_rounds_cheapest": 0.11425
+      },
+      "logistic_regression__smote": {
+        "recall_ci": [
+          0.7260526315789476,
+          0.8736842105263158
+        ],
+        "precision_ci": [
+          0.3103372985996085,
+          0.39682938502033976
+        ],
+        "false_positives_ci": [
+          118.0,
+          162.0
+        ],
+        "false_positives_at_goal_median": 133.5,
+        "false_positives_at_goal_quartiles": [
+          18.0,
+          455.0
+        ],
+        "false_positives_at_goal_ci": [
+          7.0,
+          3185.1499999999996
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 0.048,
+        "share_of_rounds_cheapest": 0.0019166666666666666
+      },
+      "random_forest__class_weight": {
+        "recall_ci": [
+          0.7157894736842105,
+          0.8736842105263158
+        ],
+        "precision_ci": [
+          0.7547169811320755,
+          0.9000308641975309
+        ],
+        "false_positives_ci": [
+          8.0,
+          25.0
+        ],
+        "false_positives_at_goal_median": 17.0,
+        "false_positives_at_goal_quartiles": [
+          7.0,
+          1105.0
+        ],
+        "false_positives_at_goal_ci": [
+          2.0,
+          56860.0
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 0.334,
+        "share_of_rounds_cheapest": 0.4219166666666666
+      },
+      "random_forest__random_under_sampler": {
+        "recall_ci": [
+          0.7260526315789476,
+          0.8736842105263158
+        ],
+        "precision_ci": [
+          0.48320990511455686,
+          0.6136658249158249
+        ],
+        "false_positives_ci": [
+          49.0,
+          80.0
+        ],
+        "false_positives_at_goal_median": 67.0,
+        "false_positives_at_goal_quartiles": [
+          44.0,
+          364.25
+        ],
+        "false_positives_at_goal_ci": [
+          8.0,
+          2694.075
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 0.09,
+        "share_of_rounds_cheapest": 0.0
+      },
+      "xgboost__class_weight": {
+        "recall_ci": [
+          0.7260526315789476,
+          0.8736842105263158
+        ],
+        "precision_ci": [
+          0.5564500970167353,
+          0.7075576056102855
+        ],
+        "false_positives_ci": [
+          32.0,
+          59.0
+        ],
+        "false_positives_at_goal_median": 42.0,
+        "false_positives_at_goal_quartiles": [
+          9.0,
+          103.0
+        ],
+        "false_positives_at_goal_ci": [
+          3.0,
+          1864.125
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 0.028,
+        "share_of_rounds_cheapest": 0.4395
+      },
+      "xgboost__random_under_sampler": {
+        "recall_ci": [
+          0.7157894736842105,
+          0.8736842105263158
+        ],
+        "precision_ci": [
+          0.21638901196278246,
+          0.27434446839080456
+        ],
+        "false_positives_ci": [
+          207.0,
+          263.025
+        ],
+        "false_positives_at_goal_median": 234.0,
+        "false_positives_at_goal_quartiles": [
+          97.0,
+          598.25
+        ],
+        "false_positives_at_goal_ci": [
+          10.0,
+          1729.05
+        ],
+        "share_of_rounds_goal_needs_over_1000_false_alarms": 0.09,
+        "share_of_rounds_cheapest": 0.016
+      }
+    }
+  },
+  "pairwise_false_alarm_difference_vs_best": {
+    "decision_tree__class_weight": {
+      "median": 55753.0,
+      "ci_low": 0.0,
+      "ci_high": 56857.0,
+      "share_other_not_worse": 0.164
+    },
+    "decision_tree__random_under_sampler": {
+      "median": 4150.0,
+      "ci_low": -52713.0,
+      "ci_high": 4314.025,
+      "share_other_not_worse": 0.156
+    },
+    "logistic_regression__class_weight": {
+      "median": 8.0,
+      "ci_low": -56400.025,
+      "ci_high": 408.39999999999964,
+      "share_other_not_worse": 0.333
+    },
+    "logistic_regression__random_under_sampler": {
+      "median": 8.0,
+      "ci_low": -56635.0,
+      "ci_high": 154.04999999999995,
+      "share_other_not_worse": 0.393
+    },
+    "logistic_regression__smote": {
+      "median": 7.0,
+      "ci_low": -56405.1,
+      "ci_high": 440.04999999999995,
+      "share_other_not_worse": 0.334
+    },
+    "random_forest__random_under_sampler": {
+      "median": 17.0,
+      "ci_low": -56251.1,
+      "ci_high": 135.02499999999998,
+      "share_other_not_worse": 0.349
+    },
+    "xgboost__class_weight": {
+      "median": -3.0,
+      "ci_low": -56752.0,
+      "ci_high": 48.0,
+      "share_other_not_worse": 0.583
+    },
+    "xgboost__random_under_sampler": {
+      "median": 55.0,
+      "ci_low": -56241.05,
+      "ci_high": 583.0,
+      "share_other_not_worse": 0.325
+    }
+  },
+  "note": "Bootstrap is stratified (fraud and legitimate rows resampled separately) and paired (same resample for every model). 'False alarms at goal' re-selects the threshold inside each resample, so it includes threshold-selection noise."
+}

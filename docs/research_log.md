@@ -133,10 +133,44 @@ extended.
 | Random forest, class_weight | 0.23 | 0.925 | 0.779 | 0.846 |
 | XGBoost, class_weight | 0.82 | 0.872 | 0.789 | 0.829 |
 
+## 2026-11-19: Shared operating goal, alert workload and uncertainty (professor's feedback)
+
+**Feedback:** at 0.5 the baseline catches 81 of 95 validation frauds but raises 1,338 false
+alarms. We were asked to choose thresholds on validation that make the alert workload
+practical, compare all trained models under the same operating goal, report the uncertainty
+from only 95 validation frauds, and account for earlier test exposure in the final result.
+
+**Changes:**
+- `src/operating_point.py` (new): threshold for a recall goal (highest score that still meets
+  it), threshold for an alert budget, workload metrics (alerts, false alarms per fraud caught,
+  alerts per 1,000 transactions, alerts per day at full volume), Wilson intervals, and a
+  stratified, paired bootstrap that can re-choose the threshold inside each resample.
+- `src/thresholding.py`: now analyses **all 9 models**, not only two. The deployed threshold
+  of each model is its recall ≥ 0.80 point (the F1 threshold is kept for reference). It no
+  longer scores the test split. It writes `reports/final_model_selection.json` (the lock).
+- `src/final_evaluation.py` (new): scores only the locked model and threshold on test, once,
+  and records the result with intervals and the test-exposure disclosure.
+- The app (API and Streamlit) now uses threshold 0.10 for the random forest instead of the
+  F1 threshold 0.23.
+
+**Result (validation, recall ≥ 0.80 = 76 of 95 caught):** random forest (class weights) at
+0.10 needs 16 false alarms (95% bootstrap 8–25). XGBoost and undersampled logistic regression
+need 45, the baseline 90 (versus 1,338 at 0.5). The class-weighted decision tree cannot reach
+the goal without flagging everything.
+
+**Uncertainty:** one fraud case is about 1 recall point. Recall 76/95 has a Wilson interval of
+0.71–0.87. With the threshold re-chosen in each bootstrap resample, the cheapest model is the
+random forest in 42% of resamples and XGBoost in 44%. The random forest's recall has a cliff
+just above 0.80 (in 33% of resamples, keeping 80% would need more than 1,000 false alarms;
+XGBoost 3%). Decision: keep the random forest by the rule fixed in advance, and report
+XGBoost as the more robust alternative.
+
+**Test set:** not scored. Selection locked on 2026-11-19 before any final test run.
+
 ## Next steps
 
-- Use cross-validation or repeated splits on train+validation to put confidence intervals
-  on validation PR-AUC (95 validation frauds is a small sample).
-- Choose the final candidate models on validation, then run the single final comparison on
-  test with `--final-evaluation`.
+- Run `python -m src.final_evaluation --final-evaluation` once the team agrees no more model
+  changes will be made, and report it with the disclosure in `docs/report_sections.md` §8.
+- Use repeated stratified cross-validation on train+validation to confirm the random forest
+  vs. XGBoost ranking with more than 95 fraud cases.
 - Add cost-based threshold selection (cost of a missed fraud vs. cost of a review).
