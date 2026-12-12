@@ -1,0 +1,72 @@
+{
+  "split": "test",
+  "test_runs": 1,
+  "model": "random_forest__class_weight.joblib",
+  "threshold": 0.1,
+  "selection_locked_at_utc": "2026-11-19T22:21:03+00:00",
+  "selection_rule": "Among all 9 trained models, the one needing the fewest validation false alarms to reach recall >= 0.80; its threshold is the highest score that meets that recall on validation.",
+  "test_rows": 56951,
+  "test_fraud_cases": 97,
+  "at_locked_threshold": {
+    "threshold": 0.1,
+    "Alerts": 98,
+    "True Positives": 83,
+    "False Positives": 15,
+    "False Negatives": 14,
+    "True Negatives": 56839,
+    "Recall": 0.8556701030927835,
+    "Recall Wilson low": 0.7722059508398366,
+    "Recall Wilson high": 0.9120364308696772,
+    "Precision": 0.8469387755102041,
+    "Precision Wilson low": 0.7627113239945367,
+    "Precision Wilson high": 0.904993172258401,
+    "False alarms per fraud caught": 0.18072289156626506,
+    "Alerts per 1,000 transactions": 1.720777510491475
+  },
+  "bootstrap_95": {
+    "recall": [
+      0.7835051546391752,
+      0.9278350515463918
+    ],
+    "precision": [
+      0.7807017543859649,
+      0.9130434782608695
+    ],
+    "false_positives": [
+      8.0,
+      23.0
+    ],
+    "rounds": 2000,
+    "stratified": true
+  },
+  "pr_auc": 0.8522412130310709,
+  "roc_auc": 0.9523189076451565,
+  "at_default_threshold_0_5_for_reference": {
+    "threshold": 0.5,
+    "Alerts": 73,
+    "True Positives": 71,
+    "False Positives": 2,
+    "False Negatives": 26,
+    "True Negatives": 56852,
+    "Recall": 0.7319587628865979,
+    "Recall Wilson low": 0.6362205877730942,
+    "Recall Wilson high": 0.8100244437765887,
+    "Precision": 0.9726027397260274,
+    "Precision Wilson low": 0.905498517506993,
+    "Precision Wilson high": 0.9924542413883135,
+    "False alarms per fraud caught": 0.028169014084507043,
+    "Alerts per 1,000 transactions": 1.281803655774262
+  },
+  "validation_vs_test": {
+    "validation_recall": 0.8,
+    "test_recall": 0.8556701030927835,
+    "validation_precision": 0.8260869565217391,
+    "test_precision": 0.8469387755102041
+  },
+  "test_exposure_disclosure": "An earlier version of the pipeline printed test-set scores during development. Those scores were discarded and were not used to choose any model or threshold; this selection was made on the validation split only and locked before the final test run. Because the test set was seen before, the final test result may still be slightly optimistic and is reported with that caveat.",
+  "how_to_read": "This is the only test score used in the report. The model and threshold were fixed on validation before this run. Earlier development runs had printed test scores, so the test set is not perfectly untouched; treat this as a slightly optimistic estimate and rely on the intervals rather than the point value.",
+  "git": {
+    "commit": "d836710d0fae926ac481019bc93bc23432a7a16d",
+    "uncommitted_changes": false
+  }
+}
