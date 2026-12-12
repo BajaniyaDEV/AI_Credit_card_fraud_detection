@@ -18,8 +18,24 @@ type Signal = {
   model_name: string;
   model_version: string;
   created_at: string;
-  review_status?: string;
+  review_status?: string | null;
+  queue_status?: string | null;
+  queue_rank?: number;
   transaction?: Record<string, number>;
+};
+
+type ReviewQueueData = {
+  date: string;
+  timezone: string;
+  capacity: number;
+  total_alerts: number;
+  in_queue: number;
+  overflow: number;
+  used: number;
+  remaining: number;
+  threshold: number;
+  in_queue_items: Signal[];
+  overflow_items: Signal[];
 };
 
 type ModelInfo = {
@@ -73,6 +89,7 @@ function SignalTable({ signals, onSelect }: { signals: Signal[]; onSelect?: (sig
 export default function Home() {
   const [activeTab, setActiveTab] = useState<Tab>("Overview");
   const [signals, setSignals] = useState<Signal[]>([]);
+  const [queue, setQueue] = useState<ReviewQueueData | null>(null);
   const [model, setModel] = useState<ModelInfo | null>(null);
   const [metrics, setMetrics] = useState<Metrics | null>(null);
   const [thresholdRows, setThresholdRows] = useState<ThresholdRow[]>([]);
@@ -90,16 +107,21 @@ export default function Home() {
   async function loadDashboard() {
     setLoading(true);
     try {
-      const [healthResponse, signalResponse, modelResponse, metricsResponse, samplesResponse, thresholdResponse] = await Promise.all([
-        fetch(`${apiUrl}/health`), fetch(`${apiUrl}/signals?limit=100`), fetch(`${apiUrl}/model`), fetch(`${apiUrl}/metrics`), fetch(`${apiUrl}/samples`), fetch(`${apiUrl}/threshold-analysis`),
+      const [healthResponse, signalResponse, modelResponse, metricsResponse, samplesResponse, thresholdResponse, queueResponse] = await Promise.all([
+        fetch(`${apiUrl}/health`), fetch(`${apiUrl}/signals?limit=100`), fetch(`${apiUrl}/model`), fetch(`${apiUrl}/metrics`), fetch(`${apiUrl}/samples`), fetch(`${apiUrl}/threshold-analysis`), fetch(`${apiUrl}/review-queue`),
       ]);
-      if (healthResponse.ok) setApiHealthy((await healthResponse.json()).model_available);
-      else setApiHealthy(false);
+      if (healthResponse.ok) {
+        const health = await healthResponse.json();
+        setApiHealthy(health.model_available);
+        // The API is up but has no model file yet: show its instructions instead of failing silently.
+        if (!health.model_available && health.message) setError(health.message);
+      } else setApiHealthy(false);
       if (signalResponse.ok) setSignals(await signalResponse.json());
       if (modelResponse.ok) setModel(await modelResponse.json());
       if (metricsResponse.ok) setMetrics(await metricsResponse.json());
       if (samplesResponse.ok) setSamples(await samplesResponse.json());
       if (thresholdResponse.ok) setThresholdRows((await thresholdResponse.json()).rows);
+      if (queueResponse.ok) setQueue(await queueResponse.json());
     } catch {
       setApiHealthy(false);
       setError("The dashboard could not connect to the inference service.");
@@ -170,17 +192,18 @@ export default function Home() {
   }
 
   const fraudSignals = signals.filter((signal) => signal.prediction === "FRAUD");
-  const reviewSignals = signals.filter((signal) => signal.prediction === "FRAUD" && ["NEW", "UNDER_REVIEW"].includes(signal.review_status ?? "NEW"));
+  // Open alerts inside today's review capacity (the API ranks them by fraud probability).
+  const reviewSignals = (queue?.in_queue_items ?? []).filter(isOpenAlert);
   const filteredSignals = useMemo(() => signals.filter((signal) => `${signal.transaction_id} ${signal.prediction} ${signal.risk_level}`.toLowerCase().includes(search.toLowerCase())), [signals, search]);
   const pageCopy: Record<Tab, [string, string]> = { Overview: ["Dashboard", "Fraud detection overview"], Transactions: ["Transactions", "Review every scored transaction"], "Review queue": ["Fraud alerts", "Investigate high-risk signals"], "Model health": ["Analytics", "Understand model performance"], "Score transaction": ["Transactions", "Score a new transaction"] };
 
   return <main className="app-shell">
     <aside className="sidebar"><div className="brand"><span className="brand-mark">FS</span><span>FraudSignal<small>Operations console</small></span></div><div className="nav-label">Workspace</div><nav aria-label="Main navigation">{tabs.map((tab, index) => <button key={tab} className={activeTab === tab ? "nav-item active" : "nav-item"} onClick={() => setActiveTab(tab)}><span className="nav-icon">{["⌂", "▤", "◉", "⌁"][index]}</span>{tab}{tab === "Review queue" && reviewSignals.length > 0 && <b>{reviewSignals.length}</b>}</button>)}</nav><div className="sidebar-footer"><div className="user-avatar">AM</div><div><strong>Analyst mode</strong><small>Local environment</small></div></div></aside>
-    <section className="content"><header className="topbar"><div><p className="breadcrumb">Dashboard / {pageCopy[activeTab][0]}</p><h1>{pageCopy[activeTab][1]}</h1><p className="subheading">Real-time intelligence across scored transactions.</p></div><div className="top-actions"><span className={apiHealthy ? "connection online" : "connection"}><i />{apiHealthy === null ? "Checking service" : apiHealthy ? "Live monitoring" : "API unavailable"}</span><button className="outline-button" onClick={exportSignals}>Export report ↗</button><div className="profile">A</div></div></header>
+    <section className="content"><header className="topbar"><div><p className="breadcrumb">Dashboard / {pageCopy[activeTab][0]}</p><h1>{pageCopy[activeTab][1]}</h1><p className="subheading">Real-time intelligence across scored transactions.</p></div><div className="top-actions"><span className={apiHealthy ? "connection online" : "connection"}><i />{apiHealthy === null ? "Checking service" : apiHealthy ? "Live monitoring" : "Model or API unavailable"}</span><button className="outline-button" onClick={exportSignals}>Export report ↗</button><div className="profile">A</div></div></header>
       {error && <div className="alert-banner">{error}<button onClick={() => setError("")}>Dismiss</button></div>}
       {activeTab === "Overview" && <Overview signals={signals} fraudSignals={fraudSignals} reviewSignals={reviewSignals} model={model} onSelect={(signal) => { setPrediction(signal); setActiveTab("Score transaction"); }} />}
       {activeTab === "Transactions" && <Transactions signals={filteredSignals} search={search} setSearch={setSearch} batchStatus={batchStatus} onBatch={uploadBatch} onSelect={(signal) => { setPrediction(signal); setActiveTab("Score transaction"); }} onNew={() => setActiveTab("Score transaction")} />}
-      {activeTab === "Review queue" && <ReviewQueue signals={reviewSignals} onReview={updateReview} onSelect={(signal) => { setPrediction(signal); setActiveTab("Score transaction"); }} />}
+      {activeTab === "Review queue" && <ReviewQueue queue={queue} onReview={updateReview} onSelect={(signal) => { setPrediction(signal); setActiveTab("Score transaction"); }} />}
       {activeTab === "Model health" && <ModelHealth model={model} metrics={metrics} thresholdRows={thresholdRows} loading={loading} />}
       {activeTab === "Score transaction" && <ScoreTransaction payload={payload} setPayload={setPayload} prediction={prediction} explanation={explanation} model={model} samples={samples} scoring={scoring} error={error} onScore={scoreTransaction} onExplain={explainPrediction} onReset={() => setPayload(JSON.stringify(emptyTransaction, null, 2))} />}
       <footer className="footer"><span>FraudSignal / Academic demonstration</span><span>Model decisions support review; they do not replace analyst judgment.</span></footer>
@@ -203,8 +226,25 @@ function Transactions({ signals, search, setSearch, batchStatus, onBatch, onSele
   return <><section className="transaction-summary"><div><span className="eyebrow">TRANSACTION MONITOR</span><h2>Recent transactions</h2><p>{signals.length} locally scored payment records · Risk scores range from 0 to 100</p></div><div className="transaction-summary-actions"><button className="primary-small" onClick={onNew}>+ Score transaction</button><label className="upload-button">Upload CSV<input type="file" accept=".csv,text/csv" onChange={(event) => { const file = event.target.files?.[0]; if (file) onBatch(file); event.currentTarget.value = ""; }} /></label></div></section><section className="panel table-panel large-table transaction-table-panel"><div className="transaction-toolbar"><label className="search-box transaction-search">⌕<input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search transaction" /></label><div className="risk-filter" role="tablist" aria-label="Filter transactions by risk">{[["All", signals.length], ["High", highCount], ["Medium", mediumCount], ["Safe", safeCount]].map(([label, count]) => <button key={label} className={riskFilter === label ? "active" : ""} onClick={() => setRiskFilter(String(label))} role="tab" aria-selected={riskFilter === label}>{label}<span>{count}</span></button>)}</div></div>{batchStatus && <p className="batch-status">{batchStatus}</p>}<div className="table-scroll transaction-table-scroll"><table className="transaction-table"><thead><tr><th>Transaction</th><th>Decision</th><th>Amount</th><th>Risk score</th><th>Model</th><th>Status</th><th aria-label="Actions" /></tr></thead><tbody>{visibleSignals.length ? visibleSignals.map((signal) => <tr key={`${signal.prediction_id}-${signal.created_at}`} onClick={() => onSelect(signal)}><td><strong className="transaction-id">{signal.transaction_id}</strong><small>{new Date(signal.created_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · #{signal.prediction_id}</small></td><td><span className={`decision-badge ${signal.prediction === "FRAUD" ? "fraud" : "legitimate"}`}><i />{signal.prediction === "FRAUD" ? "Review" : "Legitimate"}</span></td><td className="amount-cell">{formatAmount(signal)}</td><td><div className="score-cell"><span className={`score-track ${riskClass(signal.risk_level)}`}><i style={{ width: `${Math.max(4, riskScore(signal))}%` }} /></span><strong>{riskScore(signal)}</strong></div></td><td><span className="model-cell">{shortModel(signal.model_name)}</span><small className="model-version">{signal.model_version}</small></td><td><span className={`status-chip ${riskClass(signal.risk_level)}`}><i />{signal.risk_level === "LOW" ? "Safe" : signal.review_status?.replaceAll("_", " ") ?? "New"}</span></td><td><button className="row-action" aria-label={`Open ${signal.transaction_id}`} onClick={(event) => { event.stopPropagation(); onSelect(signal); }}>•••</button></td></tr>) : <tr><td colSpan={7}><div className="empty-table"><span>◌</span><strong>No matching transactions.</strong><small>Try another search or risk filter.</small></div></td></tr>}</tbody></table></div></section></>;
 }
 
-function ReviewQueue({ signals, onReview, onSelect }: { signals: Signal[]; onReview: (signal: Signal, status: string) => void; onSelect: (signal: Signal) => void }) {
-  return <><div className="stats-grid four"><StatCard label="Open alerts" value={signals.length} note="Actual high-risk signals" tone="danger" /><StatCard label="Critical" value={signals.filter((signal) => signal.risk_level === "HIGH").length} note="Requires attention" tone="danger" /><StatCard label="Under review" value={signals.filter((signal) => signal.review_status === "UNDER_REVIEW").length} note="Assigned workflow" tone="teal" /><StatCard label="Queue state" value={signals.length ? "Active" : "Clear"} note={signals.length ? "Signals need review" : "No review items"} tone="violet" /></div><div className="review-layout"><section className="panel queue-panel"><div className="panel-title"><div><h2>Priority queue</h2><p>Sorted from actual fraud decisions.</p></div><span className="count-badge">{signals.length} open</span></div>{signals.length ? signals.map((signal) => <article className="queue-item" key={signal.prediction_id}><div className={`queue-icon ${riskClass(signal.risk_level)}`}>!</div><div className="queue-copy"><div><strong>{signal.transaction_id}</strong><span className={`risk-pill ${riskClass(signal.risk_level)}`}>{signal.risk_level}</span></div><p>{formatPercent(signal.fraud_probability)} fraud probability · threshold {formatPercent(signal.threshold)}</p><small>{new Date(signal.created_at).toLocaleString()} · {shortModel(signal.model_name)}</small><div className="queue-actions"><button className="primary-small" onClick={() => onSelect(signal)}>Investigate</button><button className="secondary-small" onClick={() => onReview(signal, "DISMISSED")}>Dismiss</button></div></div><strong className="queue-score">{formatPercent(signal.fraud_probability)}</strong></article>) : <div className="queue-empty"><span>✓</span><strong>Review queue is clear.</strong><small>High-risk prediction records will appear here automatically.</small></div>}</section><aside className="insight-panel"><span className="eyebrow">AI INSIGHT</span><h2>Review decisions with context.</h2><p>Each queue item links back to its stored prediction, threshold, model version, and transaction payload.</p><div className="insight-bars"><i /><i /><i /><i /><i /></div><span className="insight-caption">Project-defined workflow</span></aside></div></>;
+function isOpenAlert(signal: Signal) {
+  return ["NEW", "UNDER_REVIEW"].includes(signal.review_status ?? "NEW");
+}
+
+function byScore(first: Signal, second: Signal) {
+  return second.fraud_probability - first.fraud_probability;
+}
+
+function QueueCard({ signal, overflow, onReview, onSelect }: { signal: Signal; overflow: boolean; onReview: (signal: Signal, status: string) => void; onSelect: (signal: Signal) => void }) {
+  return <article className={overflow ? "queue-item overflow-item" : "queue-item"}><div className={`queue-icon ${riskClass(signal.risk_level)}`}>{overflow ? "…" : "!"}</div><div className="queue-copy"><div><strong>{signal.transaction_id}</strong><span className={`risk-pill ${riskClass(signal.risk_level)}`}>{signal.risk_level}</span><span className={`queue-tag ${overflow ? "overflow" : "in-queue"}`}>{overflow ? "Overflow" : `In queue #${signal.queue_rank ?? "—"}`}</span></div><p>{formatPercent(signal.fraud_probability)} fraud probability · threshold {formatPercent(signal.threshold)}</p><small>{new Date(signal.created_at).toLocaleString()} · {shortModel(signal.model_name)} · {(signal.review_status ?? "NEW").replaceAll("_", " ")}</small><div className="queue-actions"><button className="primary-small" onClick={() => onSelect(signal)}>Investigate</button>{isOpenAlert(signal) && <button className="secondary-small" onClick={() => onReview(signal, "DISMISSED")}>Dismiss</button>}</div></div><strong className="queue-score">{formatPercent(signal.fraud_probability)}</strong></article>;
+}
+
+function ReviewQueue({ queue, onReview, onSelect }: { queue: ReviewQueueData | null; onReview: (signal: Signal, status: string) => void; onSelect: (signal: Signal) => void }) {
+  const inQueue = (queue?.in_queue_items ?? []).filter(isOpenAlert).sort(byScore);
+  const overflow = [...(queue?.overflow_items ?? [])].sort(byScore);
+  const capacity = queue?.capacity ?? 0;
+  const used = queue?.used ?? 0;
+  const usedLabel = queue ? `${used} of ${capacity} used today` : "Loading review capacity";
+  return <><div className="stats-grid four"><StatCard label="Daily capacity" value={queue ? `${used} / ${capacity}` : "—"} note={queue ? `${usedLabel} (${queue.date}, UTC)` : usedLabel} tone="teal" /><StatCard label="Open in queue" value={inQueue.length} note="New or under review" tone="danger" /><StatCard label="Overflow" value={queue?.overflow ?? 0} note={queue?.overflow ? "Over capacity: not reviewed today" : "No overflow today"} tone="violet" /><StatCard label="Alerts today" value={queue?.total_alerts ?? 0} note={queue ? `Score at or above ${formatPercent(queue.threshold)}` : "—"} tone="neutral" /></div><div className="capacity-meter" role="meter" aria-label="Daily review capacity used" aria-valuemin={0} aria-valuemax={capacity} aria-valuenow={used}><i style={{ width: `${capacity ? Math.min(100, (used / capacity) * 100) : 0}%` }} /><span>{usedLabel}</span></div><div className="review-layout"><section className="panel queue-panel"><div className="panel-title"><div><h2>Priority queue</h2><p>Highest fraud probability first, up to the daily capacity.</p></div><span className="count-badge">{inQueue.length} open</span></div>{inQueue.length ? inQueue.map((signal) => <QueueCard key={signal.prediction_id} signal={signal} overflow={false} onReview={onReview} onSelect={onSelect} />) : <div className="queue-empty"><span>✓</span><strong>Review queue is clear.</strong><small>Fraud alerts within today's capacity will appear here, highest score first.</small></div>}</section><aside className="insight-panel"><span className="eyebrow">DAILY CAPACITY</span><h2>Review the highest scores first.</h2><p>Every transaction at or above the {queue ? formatPercent(queue.threshold) : "locked"} threshold is flagged. When a day has more than {capacity || "the capacity of"} alerts, the highest scores stay in the queue and the rest wait in overflow. The threshold and the decisions never change.</p><div className="insight-bars"><i /><i /><i /><i /><i /></div><span className="insight-caption">Project-defined workflow · UTC calendar day</span></aside></div><section className="panel queue-panel overflow-panel"><div className="panel-title"><div><h2>Overflow</h2><p>Alerts beyond today's capacity, highest score first. They are still fraud alerts.</p></div><span className="count-badge">{overflow.length}</span></div>{overflow.length ? overflow.map((signal) => <QueueCard key={signal.prediction_id} signal={signal} overflow onReview={onReview} onSelect={onSelect} />) : <div className="queue-empty"><span>✓</span><strong>No overflow.</strong><small>Today's alerts fit within the review capacity.</small></div>}</section></>;
 }
 
 function ModelHealth({ model, metrics, thresholdRows, loading }: { model: ModelInfo | null; metrics: Metrics | null; thresholdRows: ThresholdRow[]; loading: boolean }) {

@@ -15,6 +15,14 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://fraud:fraud@postgres:5432/fraud
       FRONTEND_ORIGINS: http://localhost:3000
+    volumes:
+      # Model files and the extracted dataset are git-ignored. They live on the host so
+      # the one-time bootstrap (scripts/bootstrap.py: extract creditcard.csv.zip, train the
+      # approved model if missing) survives rebuilds. Existing files in ./models are used
+      # as they are and never retrained. Batch results go to ./data/processed/batch_jobs.
+      - ./models:/app/models
+      - ./data:/app/data
+      - ./creditcard.csv.zip:/app/creditcard.csv.zip:ro
     depends_on:
       postgres:
         condition: service_healthy

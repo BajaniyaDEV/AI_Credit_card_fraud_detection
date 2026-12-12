@@ -2,37 +2,59 @@
 
 from __future__ import annotations
 
+from functools import lru_cache
 from pathlib import Path
 
 import joblib
 import pandas as pd
 
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
 try:
 	from .features import engineer_features
+	from .paths import PROJECT_ROOT, configured_model_path, configured_threshold_config_path
 	from .schemas import validate_transaction
 	from .thresholding import load_configured_threshold, validate_threshold
 except ImportError:
 	from features import engineer_features
+	from paths import PROJECT_ROOT, configured_model_path, configured_threshold_config_path
 	from schemas import validate_transaction
 	from thresholding import load_configured_threshold, validate_threshold
 
 
+@lru_cache(maxsize=8)
+def _load_model_version(path: str, modified_ns: int, size: int):
+	return joblib.load(path)
+
+
+def load_model(model_path: str | Path):
+	"""Load a model pipeline once and reuse it until the file on disk changes."""
+	stat = Path(model_path).stat()
+	return _load_model_version(str(model_path), stat.st_mtime_ns, stat.st_size)
+
+
+def _from_project_root(path: str | Path) -> Path:
+	path = Path(path)
+	return path if path.is_absolute() else PROJECT_ROOT / path
+
+
 def predict_transaction(
 	transaction: dict,
-	model_path: str | Path = "models/random_forest__class_weight.joblib",
+	model_path: str | Path | None = None,
 	threshold: float | None = None,
-	threshold_config_path: str | Path = "reports/threshold_config.json",
+	threshold_config_path: str | Path | None = None,
 ) -> dict:
-	"""Return continuous fraud probability and threshold-based classification."""
-	model_path = Path(model_path)
-	if not model_path.is_absolute():
-		model_path = PROJECT_ROOT / model_path
-	threshold_config_path = Path(threshold_config_path)
-	if not threshold_config_path.is_absolute():
-		threshold_config_path = PROJECT_ROOT / threshold_config_path
-	model = joblib.load(model_path)
+	"""Return continuous fraud probability and threshold-based classification.
+
+	By default the model and the threshold configuration come from ``src.paths``
+	(``FRAUD_MODEL_PATH`` and ``FRAUD_REPORTS_DIR``), exactly like the API, so the
+	Streamlit app and the API always apply the same threshold.
+	"""
+	model_path = configured_model_path() if model_path is None else _from_project_root(model_path)
+	threshold_config_path = (
+		configured_threshold_config_path()
+		if threshold_config_path is None
+		else _from_project_root(threshold_config_path)
+	)
+	model = load_model(model_path)
 	validated_transaction = validate_transaction(transaction)
 	frame = engineer_features(pd.DataFrame([validated_transaction]))
 	probability = float(model.predict_proba(frame)[:, 1][0])

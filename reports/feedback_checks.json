@@ -1,0 +1,522 @@
+{
+  "command": "python -m src.feedback_checks",
+  "generated_at_utc": "2026-12-12T00:51:47+00:00",
+  "split": "validation",
+  "test_split_scored": false,
+  "source": "data/raw/creditcard.csv",
+  "source_sha256": "76274b691b16a6c49d3f159c883398e03ccd6d1ee12d9d8ee38f4b4b98551a89",
+  "split_fingerprint": "48eaf30dfd5d14ba73e0fdebb506f0eb03f02fbdf070d24812a65601ce15086b",
+  "random_state": 42,
+  "model": "random_forest__class_weight.joblib",
+  "model_sha256": "28f3e195e73ab91a4825e0095527685fe9be07df245c1d2c62458cd9b55a0781",
+  "model_matches_locked_sha256": true,
+  "locked_threshold": 0.1,
+  "validation_rows": 56955,
+  "validation_fraud": 95,
+  "full_volume": {
+    "dataset_rows": 284807,
+    "time_span_days": 1.9999074074074075,
+    "transactions_per_day": 142410.09305986387,
+    "alerts_per_day_formula": "alerts / validation rows x transactions per day"
+  },
+  "daily_alert_capacity": 250,
+  "a_threshold_table": [
+    {
+      "threshold": 0.04,
+      "alerts": 140,
+      "true_positives": 77,
+      "false_positives": 63,
+      "false_negatives": 18,
+      "recall": 0.8105263157894737,
+      "precision": 0.55,
+      "alerts_per_day_full_volume": 350.0555355698524
+    },
+    {
+      "threshold": 0.05,
+      "alerts": 119,
+      "true_positives": 76,
+      "false_positives": 43,
+      "false_negatives": 19,
+      "recall": 0.8,
+      "precision": 0.6386554621848739,
+      "alerts_per_day_full_volume": 297.5472052343745
+    },
+    {
+      "threshold": 0.06,
+      "alerts": 108,
+      "true_positives": 76,
+      "false_positives": 32,
+      "false_negatives": 19,
+      "recall": 0.8,
+      "precision": 0.7037037037037037,
+      "alerts_per_day_full_volume": 270.0428417253147
+    },
+    {
+      "threshold": 0.07,
+      "alerts": 102,
+      "true_positives": 76,
+      "false_positives": 26,
+      "false_negatives": 19,
+      "recall": 0.8,
+      "precision": 0.7450980392156863,
+      "alerts_per_day_full_volume": 255.04046162946386
+    },
+    {
+      "threshold": 0.08,
+      "alerts": 97,
+      "true_positives": 76,
+      "false_positives": 21,
+      "false_negatives": 19,
+      "recall": 0.8,
+      "precision": 0.7835051546391752,
+      "alerts_per_day_full_volume": 242.53847821625484
+    },
+    {
+      "threshold": 0.09,
+      "alerts": 93,
+      "true_positives": 76,
+      "false_positives": 17,
+      "false_negatives": 19,
+      "recall": 0.8,
+      "precision": 0.8172043010752689,
+      "alerts_per_day_full_volume": 232.53689148568762
+    },
+    {
+      "threshold": 0.1,
+      "alerts": 92,
+      "true_positives": 76,
+      "false_positives": 16,
+      "false_negatives": 19,
+      "recall": 0.8,
+      "precision": 0.8260869565217391,
+      "alerts_per_day_full_volume": 230.03649480304583
+    },
+    {
+      "threshold": 0.11,
+      "alerts": 90,
+      "true_positives": 75,
+      "false_positives": 15,
+      "false_negatives": 20,
+      "recall": 0.7894736842105263,
+      "precision": 0.8333333333333334,
+      "alerts_per_day_full_volume": 225.03570143776224
+    },
+    {
+      "threshold": 0.12,
+      "alerts": 90,
+      "true_positives": 75,
+      "false_positives": 15,
+      "false_negatives": 20,
+      "recall": 0.7894736842105263,
+      "precision": 0.8333333333333334,
+      "alerts_per_day_full_volume": 225.03570143776224
+    },
+    {
+      "threshold": 0.13,
+      "alerts": 87,
+      "true_positives": 74,
+      "false_positives": 13,
+      "false_negatives": 21,
+      "recall": 0.7789473684210526,
+      "precision": 0.8505747126436781,
+      "alerts_per_day_full_volume": 217.53451138983684
+    },
+    {
+      "threshold": 0.14,
+      "alerts": 86,
+      "true_positives": 74,
+      "false_positives": 12,
+      "false_negatives": 21,
+      "recall": 0.7789473684210526,
+      "precision": 0.8604651162790697,
+      "alerts_per_day_full_volume": 215.03411470719502
+    },
+    {
+      "threshold": 0.15,
+      "alerts": 84,
+      "true_positives": 74,
+      "false_positives": 10,
+      "false_negatives": 21,
+      "recall": 0.7789473684210526,
+      "precision": 0.8809523809523809,
+      "alerts_per_day_full_volume": 210.0333213419114
+    }
+  ],
+  "b_bootstrap_0_10_vs_0_08": {
+    "rounds": 2000,
+    "random_state": 42,
+    "stratified": true,
+    "paired": true,
+    "fraud_cases": 95,
+    "recall_goal": 0.8,
+    "true_positives_needed_for_goal": 76,
+    "daily_alert_capacity": 250,
+    "transactions_per_day_full_volume": 142410.09305986387,
+    "thresholds": {
+      "0.10": {
+        "threshold": 0.1,
+        "recall_median": 0.8,
+        "recall_ci95": [
+          0.7157894736842105,
+          0.8736842105263158
+        ],
+        "p_recall_at_least_goal": 0.553,
+        "false_positives_median": 16.0,
+        "false_positives_ci95": [
+          8.0,
+          24.0
+        ],
+        "alerts_median": 92.0,
+        "alerts_ci95": [
+          81.0,
+          103.0
+        ],
+        "alerts_per_day_full_volume_ci95": [
+          202.53213129398603,
+          257.5408583121057
+        ],
+        "p_alerts_per_day_above_capacity": 0.0885
+      },
+      "0.08": {
+        "threshold": 0.08,
+        "recall_median": 0.8,
+        "recall_ci95": [
+          0.7157894736842105,
+          0.8736842105263158
+        ],
+        "p_recall_at_least_goal": 0.553,
+        "false_positives_median": 21.0,
+        "false_positives_ci95": [
+          12.0,
+          30.0
+        ],
+        "alerts_median": 97.0,
+        "alerts_ci95": [
+          85.0,
+          109.0
+        ],
+        "alerts_per_day_full_volume_ci95": [
+          212.53371802455322,
+          272.5432384079565
+        ],
+        "p_alerts_per_day_above_capacity": 0.3195
+      }
+    },
+    "difference_0.08_minus_0.10": {
+      "extra_true_positives_median": 0.0,
+      "extra_true_positives_ci95": [
+        0.0,
+        0.0
+      ],
+      "p_catches_more_fraud": 0.0,
+      "extra_false_positives_median": 5.0,
+      "extra_false_positives_ci95": [
+        1.0,
+        10.0
+      ]
+    }
+  },
+  "c_per_day": {
+    "definition": "Day 1 = Time < 86,400 s since the first transaction; Day 2 = the rest",
+    "threshold": 0.1,
+    "daily_alert_capacity_full_volume": 250,
+    "recall_goal": 0.8,
+    "days": {
+      "Day 1": {
+        "all_rows_that_day": 144786,
+        "validation_rows": 29183,
+        "validation_fraud": 57,
+        "at_locked_threshold": {
+          "alerts": 55,
+          "true_positives": 46,
+          "false_positives": 9,
+          "recall": 0.8070175438596491,
+          "projected_alerts_per_day_full_volume": 272.87222012815675
+        },
+        "threshold_for_recall_goal": {
+          "threshold": 0.12,
+          "alerts": 54,
+          "true_positives": 46,
+          "false_positives": 8,
+          "recall": 0.8070175438596491,
+          "projected_alerts_per_day_full_volume": 267.91090703491756
+        },
+        "capacity_simulation": {
+          "capacity": 50,
+          "alerts": 55,
+          "reviewed": 50,
+          "overflow": 5,
+          "true_positives_reviewed": 45,
+          "false_positives_reviewed": 5,
+          "true_positives_in_overflow": 1,
+          "false_positives_in_overflow": 4,
+          "recall_reviewed": 0.7894736842105263,
+          "lowest_reviewed_score": 0.19,
+          "capacity_scaled_to_validation_rows": 50,
+          "projected_alerts_per_day_full_volume": 272.87222012815675,
+          "projected_overflow_per_day_full_volume": 22.872220128156755,
+          "exceeds_capacity": true
+        }
+      },
+      "Day 2": {
+        "all_rows_that_day": 140021,
+        "validation_rows": 27772,
+        "validation_fraud": 38,
+        "at_locked_threshold": {
+          "alerts": 37,
+          "true_positives": 30,
+          "false_positives": 7,
+          "recall": 0.7894736842105263,
+          "projected_alerts_per_day_full_volume": 186.54677372893562
+        },
+        "threshold_for_recall_goal": {
+          "threshold": 0.04,
+          "alerts": 71,
+          "true_positives": 31,
+          "false_positives": 40,
+          "recall": 0.8157894736842105,
+          "projected_alerts_per_day_full_volume": 357.9681333717413
+        },
+        "capacity_simulation": {
+          "capacity": 49,
+          "alerts": 37,
+          "reviewed": 37,
+          "overflow": 0,
+          "true_positives_reviewed": 30,
+          "false_positives_reviewed": 7,
+          "true_positives_in_overflow": 0,
+          "false_positives_in_overflow": 0,
+          "recall_reviewed": 0.7894736842105263,
+          "lowest_reviewed_score": 0.1,
+          "capacity_scaled_to_validation_rows": 49,
+          "projected_alerts_per_day_full_volume": 186.54677372893562,
+          "projected_overflow_per_day_full_volume": 0.0,
+          "exceeds_capacity": false
+        }
+      }
+    }
+  },
+  "d_time_feature_sensitivity": {
+    "model": "random_forest, class_weight (same hyperparameters as the deployed model)",
+    "note": "Retrained models are fitted on the training split and scored on validation only; they are not saved.",
+    "variants": {
+      "locked model (all features)": {
+        "dropped_features": [],
+        "pr_auc": 0.7897979056807192,
+        "threshold_for_recall_goal": 0.1,
+        "false_positives_at_recall_goal": 16,
+        "alerts_at_recall_goal": 92,
+        "at_threshold_0.10": {
+          "alerts": 92,
+          "true_positives": 76,
+          "false_positives": 16,
+          "recall": 0.8
+        }
+      },
+      "retrained, all features (control for retraining noise)": {
+        "dropped_features": [],
+        "pr_auc": 0.7882934015334518,
+        "threshold_for_recall_goal": 0.1,
+        "false_positives_at_recall_goal": 16,
+        "alerts_at_recall_goal": 92,
+        "at_threshold_0.10": {
+          "alerts": 92,
+          "true_positives": 76,
+          "false_positives": 16,
+          "recall": 0.8
+        }
+      },
+      "retrained without Time": {
+        "dropped_features": [
+          "Time"
+        ],
+        "pr_auc": 0.8027128297537165,
+        "threshold_for_recall_goal": 0.05,
+        "false_positives_at_recall_goal": 36,
+        "alerts_at_recall_goal": 112,
+        "at_threshold_0.10": {
+          "alerts": 90,
+          "true_positives": 75,
+          "false_positives": 15,
+          "recall": 0.7894736842105263
+        }
+      },
+      "retrained without Time and hours_since_start_mod24": {
+        "dropped_features": [
+          "Time",
+          "hours_since_start_mod24"
+        ],
+        "pr_auc": 0.7958485869381918,
+        "threshold_for_recall_goal": 0.1,
+        "false_positives_at_recall_goal": 17,
+        "alerts_at_recall_goal": 93,
+        "at_threshold_0.10": {
+          "alerts": 93,
+          "true_positives": 76,
+          "false_positives": 17,
+          "recall": 0.8
+        }
+      }
+    }
+  },
+  "e_train_vs_validation_pr_auc": [
+    {
+      "model": "random_forest__class_weight",
+      "available": true,
+      "train_pr_auc": 0.9999999999999999,
+      "validation_pr_auc": 0.7897979056807192,
+      "gap": 0.21020209431928072
+    },
+    {
+      "model": "xgboost__class_weight",
+      "available": true,
+      "train_pr_auc": 0.9972314154661398,
+      "validation_pr_auc": 0.7943527754026104,
+      "gap": 0.2028786400635294
+    },
+    {
+      "model": "decision_tree__class_weight",
+      "available": true,
+      "train_pr_auc": 0.7291069895558266,
+      "validation_pr_auc": 0.5184550245915142,
+      "gap": 0.2106519649643125
+    },
+    {
+      "model": "logistic_regression__class_weight",
+      "available": true,
+      "train_pr_auc": 0.7638143515203949,
+      "validation_pr_auc": 0.7062436613944498,
+      "gap": 0.05757069012594507
+    }
+  ],
+  "f_api_streamlit_batch_agreement": {
+    "method": "Separate process; FRAUD_REPORTS_DIR points to a temporary copy of reports/. API = POST /predict, Streamlit = src.predict.predict_transaction as called by app/app.py, batch = POST /predict/batch/jobs and the downloaded CSV.",
+    "passes": {
+      "temporary copy of the committed config": {
+        "rows": 200,
+        "configured_threshold": 0.1,
+        "thresholds_used": {
+          "api": [
+            0.1
+          ],
+          "streamlit": [
+            0.1
+          ],
+          "batch": [
+            0.1
+          ]
+        },
+        "all_paths_use_configured_threshold": true,
+        "fraud_decisions": {
+          "api": 57,
+          "streamlit": 57,
+          "batch": 57
+        },
+        "decisions_agree": true,
+        "max_probability_difference": 0.0
+      },
+      "temporary copy with the threshold changed to 0.5": {
+        "rows": 200,
+        "configured_threshold": 0.5,
+        "thresholds_used": {
+          "api": [
+            0.5
+          ],
+          "streamlit": [
+            0.5
+          ],
+          "batch": [
+            0.5
+          ]
+        },
+        "all_paths_use_configured_threshold": true,
+        "fraud_decisions": {
+          "api": 42,
+          "streamlit": 42,
+          "batch": 42
+        },
+        "decisions_agree": true,
+        "max_probability_difference": 0.0
+      }
+    },
+    "real_threshold_config_unchanged": true,
+    "all_paths_agree": true
+  },
+  "expected_results_check": [
+    {
+      "check": "threshold 0.10",
+      "quantity": "alerts",
+      "expected": 92,
+      "observed": 92,
+      "match": true
+    },
+    {
+      "check": "threshold 0.10",
+      "quantity": "true_positives",
+      "expected": 76,
+      "observed": 76,
+      "match": true
+    },
+    {
+      "check": "threshold 0.10",
+      "quantity": "false_positives",
+      "expected": 16,
+      "observed": 16,
+      "match": true
+    },
+    {
+      "check": "threshold 0.08",
+      "quantity": "alerts",
+      "expected": 97,
+      "observed": 97,
+      "match": true
+    },
+    {
+      "check": "threshold 0.08",
+      "quantity": "true_positives",
+      "expected": 76,
+      "observed": 76,
+      "match": true
+    },
+    {
+      "check": "threshold 0.08",
+      "quantity": "false_positives",
+      "expected": 21,
+      "observed": 21,
+      "match": true
+    },
+    {
+      "check": "Day 1 at 0.10",
+      "quantity": "true_positives",
+      "expected": 46,
+      "observed": 46,
+      "match": true
+    },
+    {
+      "check": "Day 1 at 0.10",
+      "quantity": "false_positives",
+      "expected": 9,
+      "observed": 9,
+      "match": true
+    },
+    {
+      "check": "Day 2 at 0.10",
+      "quantity": "true_positives",
+      "expected": 30,
+      "observed": 30,
+      "match": true
+    },
+    {
+      "check": "Day 2 at 0.10",
+      "quantity": "false_positives",
+      "expected": 7,
+      "observed": 7,
+      "match": true
+    }
+  ],
+  "all_expected_results_match": true,
+  "git": {
+    "commit": "49066d649b77ab8f9486a4d072a640a0fc7cf1a9",
+    "uncommitted_changes": true
+  }
+}

@@ -17,6 +17,7 @@
   },
   "recall_target": 0.9,
   "precision_target": 0.8,
+  "daily_alert_capacity": 250,
   "selected_model": "random_forest__class_weight.joblib",
   "operating_points": {
     "decision_tree__class_weight.joblib": {

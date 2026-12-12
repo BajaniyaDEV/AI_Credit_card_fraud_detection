@@ -61,6 +61,19 @@ def _build_test_artifacts(root: Path) -> None:
 	model_path = models_dir / "random_forest__class_weight.joblib"
 	joblib.dump(pipeline, model_path)
 
+	from src.monitoring import build_baseline
+
+	(reports_dir / "monitoring_baseline.json").write_text(
+		json.dumps(
+			{
+				"model": model_path.name,
+				"model_stem": model_path.stem,
+				"split": "train",
+				**build_baseline(features, pipeline.predict_proba(features)[:, 1], TEST_THRESHOLD),
+			}
+		),
+		encoding="utf-8",
+	)
 	(models_dir / "metadata.json").write_text(
 		json.dumps({"target_column": "Class", "feature_columns": features.columns.tolist()}),
 		encoding="utf-8",

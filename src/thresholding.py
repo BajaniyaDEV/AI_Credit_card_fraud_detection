@@ -59,6 +59,10 @@ DEFAULT_RECALL_TARGET = 0.90
 DEFAULT_PRECISION_TARGET = 0.80
 SELECTION_LOCK_FILE = "final_model_selection.json"
 FINAL_RESULT_FILE = "final_test_result.json"
+# Alerts the analysts can review per calendar day. Every transaction at or above the
+# locked threshold is still flagged; when a day has more alerts than this, the highest
+# scores are reviewed and the rest go to an overflow queue. It never changes a threshold.
+DEFAULT_DAILY_ALERT_CAPACITY = 250
 
 
 def discover_models(models_dir: str | Path) -> tuple[str, ...]:
@@ -225,6 +229,18 @@ def load_configured_threshold(
 	model_key = Path(model_path).name
 	selected = configuration.get("operating_points", {}).get(model_key, {})
 	return validate_threshold(selected.get("threshold", default))
+
+
+def load_daily_alert_capacity(config_path: str | Path = "reports/threshold_config.json") -> int:
+	"""Load ``daily_alert_capacity`` (alerts reviewed per day), falling back to 250."""
+	path = Path(config_path)
+	if not path.exists():
+		return DEFAULT_DAILY_ALERT_CAPACITY
+	configuration = json.loads(path.read_text(encoding="utf-8"))
+	value = configuration.get("daily_alert_capacity", DEFAULT_DAILY_ALERT_CAPACITY)
+	if isinstance(value, bool) or not isinstance(value, int) or value < 1:
+		raise ValueError("daily_alert_capacity must be a positive whole number")
+	return value
 
 
 def _plot_operating_points(
@@ -488,6 +504,8 @@ def run_threshold_analysis(
 	}
 	write_selection_lock(reports_path, selection, allow_relock=allow_relock)
 
+	# Keep the review capacity across re-runs; it is an operations setting, not a result.
+	daily_alert_capacity = load_daily_alert_capacity(reports_path / "threshold_config.json")
 	configuration = {
 		"default_threshold": DEFAULT_THRESHOLD,
 		"selection_split": "validation",
@@ -507,6 +525,7 @@ def run_threshold_analysis(
 		},
 		"recall_target": recall_target,
 		"precision_target": precision_target,
+		"daily_alert_capacity": daily_alert_capacity,
 		"selected_model": f"{best_label}.joblib",
 		"operating_points": operating_points,
 		"source": display_path(source),

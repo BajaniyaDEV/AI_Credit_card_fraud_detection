@@ -16,6 +16,88 @@ roles, a dedicated review-queue screen, frontend SHAP visualizations, batch scor
 registry and approval, monitoring, CI/CD, and cloud deployment. The current application is a
 local academic demonstration and must not be presented as a live banking decision system.
 
+## Quick start
+
+Model files (`models/*.joblib`) and the extracted dataset are not stored in git. A fresh
+clone needs the steps below once, in this order. Run every command from the project root.
+`scripts/bootstrap.py` extracts the dataset if needed and trains the approved model only if
+`models/random_forest__class_weight.joblib` is missing. It trains on the training split,
+scores only the validation split, and never scores the test split.
+
+**Linux / macOS (bash or zsh)**
+
+```bash
+# 1. Install (Python 3.11+). The lock file pins the versions the models were trained with.
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt -c requirements-lock.txt
+
+# 2. Extract the labelled dataset (the bootstrap also does this if you skip it)
+unzip -o creditcard.csv.zip creditcard.csv -d data/raw
+
+# 3. Bootstrap: trains the approved model only if its file is missing (a few minutes)
+python scripts/bootstrap.py
+
+# 4. Run the API  ->  http://localhost:8000/docs  and  http://localhost:8000/health
+python -m uvicorn backend.main:app --reload --port 8000
+
+# 5a. Next.js dashboard, in a second terminal  ->  http://localhost:3000
+cd frontend && npm ci && npm run dev
+
+# 5b. or the Streamlit app, in a second terminal  ->  http://localhost:8501
+python -m streamlit run app/app.py
+```
+
+**Windows (PowerShell)**
+
+```powershell
+# 1. Install
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+python -m pip install -r requirements.txt -c requirements-lock.txt
+
+# 2. Extract the labelled dataset (the bootstrap also does this if you skip it)
+Expand-Archive creditcard.csv.zip -DestinationPath data/raw -Force
+
+# 3. Bootstrap: trains the approved model only if its file is missing (a few minutes)
+python scripts\bootstrap.py
+
+# 4. Run the API  ->  http://localhost:8000/docs  and  http://localhost:8000/health
+python -m uvicorn backend.main:app --reload --port 8000
+
+# 5a. Next.js dashboard, in a second terminal  ->  http://localhost:3000
+Set-Location frontend; npm.cmd ci; npm.cmd run dev
+
+# 5b. or the Streamlit app, in a second terminal  ->  http://localhost:8501
+python -m streamlit run app/app.py
+```
+
+`python scripts/bootstrap.py --check` only reports what is missing. `--all-models` trains
+every missing experiment (all 9), which `python -m src.thresholding` needs.
+
+If the model file is missing, the API still starts: `GET /health` returns
+`"model_available": false` with a `message` saying how to fix it, and scoring endpoints
+return HTTP 503 with the same instructions.
+
+A freshly trained model gives the same validation results but is usually not
+byte-identical to the model locked in `reports/final_model_selection.json`, because pickles
+differ across machines and package builds. The bootstrap says so. The API works with
+either file, but `src.final_evaluation` only runs with the original locked file.
+
+**Docker Compose**
+
+```bash
+docker compose up --build
+```
+
+The `api` container mounts `./models`, `./data` and `creditcard.csv.zip` from the host.
+On the first start it runs the bootstrap before `uvicorn`, which extracts the dataset and
+trains the model into `./models` (a few minutes; follow it with `docker compose logs -f api`).
+Later starts reuse the files and skip training. Model files already in `./models` are used
+as they are and never retrained.
+
 ## Structure
 
 ```text
@@ -120,8 +202,22 @@ must contain exactly `Time`, `V1` through `V28`, and `Amount`; do not include `C
 it is the target the model predicts. The dashboard creates a background job through
 `POST /predict/batch/jobs`, polls `GET /predict/batch/jobs/{job_id}`, and downloads the result
 from `GET /predict/batch/jobs/{job_id}/download` after completion. Set `BATCH_MAX_ROWS` when a
-hosted environment needs an explicit request limit. Local job state is in memory and is lost if
-the API restarts.
+hosted environment needs an explicit request limit. Job metadata (id, status, row count,
+progress, created/started/finished time, output path, error) is stored in the database
+(`batch_jobs` table) and results are written to `data/processed/batch_jobs/`. Completed jobs
+stay downloadable after an API restart. Jobs that were still running when the API stopped are
+marked `failed` with a message at the next startup; upload the file again.
+
+### Daily review capacity
+
+`reports/threshold_config.json` sets `daily_alert_capacity` (250 alerts per day). Every
+transaction with a score at or above the locked threshold (0.10) is still flagged as FRAUD.
+When a calendar day (UTC) has more alerts than the capacity, the highest scores are
+`IN_QUEUE` for analysts and the rest are `OVERFLOW`, so a later alert with a higher score can
+move the day's lowest in-queue alert to overflow. The capacity never changes the threshold or
+the decision. `GET /review-queue/summary` returns the capacity and today's in-queue and overflow
+counts. `GET /review-queue` lists the day's alerts, highest score first (`?day=YYYY-MM-DD` for
+another day). The dashboard's Review queue shows "X of 250 used today" and an Overflow section.
 
 An unlabelled copy of the dataset for batch scoring belongs in `data/batch/` (for example
 `data/batch/creditcard_unlabelled.csv`). Never remove `Class` from `data/raw/creditcard.csv`,
@@ -141,13 +237,36 @@ credentials and send the
 returned bearer token to protected operational endpoints. Model artifacts are tracked in
 `/models` and administrator approval is recorded through `/models/{id}/approve`; the
 currently configured artifact is seeded as the local approved model. `/monitoring` reports
-prediction volume, fraud rate, mean probability, and whether enough data exists for drift
-monitoring. These are operational safeguards for the academic demo, not a banking control.
+prediction volume, fraud rate, mean probability, today's review-queue counts and drift.
+Drift compares the last `window` stored predictions (default 1,000, `?window=` to change)
+with `reports/monitoring_baseline.json`. `python -m src.build_monitoring_baseline` builds that
+file from the training split: the locked model's score distribution, the expected alert rate at
+0.10, and the mean, std and quantiles of `Amount`, `V14`, `V12`, `V10` and `V4`. Each is
+compared with the population stability index (PSI): below 0.10 is `ok`, 0.10 to 0.25 is `warn`,
+above 0.25 is `alert`, and the overall status is the worst one. With fewer than 30 records the
+status is `insufficient_data`. PSI from small samples is noisy, so every value comes with the
+PSI that sampling noise alone would give. These are operational safeguards for the academic
+demo, not a banking control.
 
 GitHub Actions in `.github/workflows/ci.yml` runs the backend tests and frontend production
 build on pushes and pull requests. Before cloud deployment, replace local credentials,
-configure a managed database, add secret storage, TLS, token expiry/rotation, structured
-logging, and a real baseline-based drift detector.
+configure a managed database, add secret storage, TLS, token expiry/rotation and structured
+logging.
+
+### Dashboard smoke test
+
+`frontend/e2e/dashboard.spec.ts` is a Playwright smoke test for the running dashboard. It scores
+the fraud example, checks the SHAP explanation, the review queue ("X of 250 used today",
+score order, Overflow section), the 10.0% threshold on Model health, and a batch CSV upload and
+download. Start the API on port 8000 and the frontend on port 3000 first, then:
+
+```bash
+cd frontend
+npm run test:e2e   # uses installed Google Chrome; PLAYWRIGHT_CHANNEL=chromium after `npx playwright install chromium`
+```
+
+The test scores real transactions, so point the API at a scratch database
+(`DATABASE_URL=sqlite:///./data/smoke.db`) if you want to keep `data/fraud.db` clean.
 
 ## Setup
 
@@ -264,8 +383,17 @@ choice, and the final result is reported with that caveat (see `docs/report_sect
 .\.venv\Scripts\python.exe -m src.train                   # all models, validation metrics
 .\.venv\Scripts\python.exe -m src.thresholding            # all models, shared goal, bootstrap, lock
 .\.venv\Scripts\python.exe -m src.duplicate_analysis      # duplicate sensitivity check
+.\.venv\Scripts\python.exe -m src.feedback_checks         # feedback checks -> reports/feedback_checks.json
+.\.venv\Scripts\python.exe -m src.build_monitoring_baseline  # drift baseline (training split)
 .\.venv\Scripts\python.exe -m pytest -v --junitxml=reports/test_results.xml
 ```
+
+`src.feedback_checks` runs on the validation split only (about a minute): the random forest's
+threshold table from 0.04 to 0.15, a 2,000-round bootstrap of 0.10 vs 0.08, a per-day check with
+the daily capacity, a retrain without the time features, train vs validation PR-AUC, and an
+API / Streamlit / batch agreement check against a temporary copy of `reports/`. It compares the
+results with the expected counts and lists any difference. `--skip-sensitivity` and
+`--skip-agreement` make it faster.
 
 Train only the logistic regression baseline with
 `python -m src.train --models logistic_regression --strategies class_weight`.
@@ -341,7 +469,9 @@ fraud cases.
 | Logistic regression baseline | 0.98 | 166 | 90 (72–109) |
 
 Each model's goal threshold is saved in `reports/threshold_config.json`, which `src.predict`,
-the API and the dashboards read. Full tables: `reports/operating_point_comparison.csv` and
+the API and the dashboards read. All of them find the file through one helper, `src/paths.py`
+(`FRAUD_REPORTS_DIR`, default `reports`; the model comes from `FRAUD_MODEL_PATH`), so the API
+and the Streamlit app always apply the same threshold. Full tables: `reports/operating_point_comparison.csv` and
 `reports/operating_point_uncertainty.json`. The ranking of the random forest against XGBoost
 is not stable under resampling (see `docs/report_sections.md` §7). Business-cost-based
 threshold tuning remains future work.

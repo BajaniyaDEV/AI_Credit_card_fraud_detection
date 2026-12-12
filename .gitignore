@@ -56,3 +56,7 @@ Thumbs.db
 ~$*
 reports/archive/
 *.tsbuildinfo
+
+# Playwright output
+frontend/test-results/
+frontend/playwright-report/

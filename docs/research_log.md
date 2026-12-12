@@ -167,6 +167,39 @@ XGBoost as the more robust alternative.
 
 **Test set:** not scored. Selection locked on 2026-11-19 before any final test run.
 
+## 2026-12-11: Feedback checks on the locked random forest (validation only)
+
+`python -m src.feedback_checks` -> `reports/feedback_checks.json`. Locked model
+`random_forest__class_weight.joblib` (SHA-256 matches the lock), threshold 0.10, seed 42,
+2,000 bootstrap rounds. The test split was not scored. The original `feedback_checks.zip`
+scripts were not in the repository, so the module was written from the list of checks.
+
+**Expected results confirmed (all 10 match):** 0.10 -> 92 alerts, 76 TP, 16 FP;
+0.08 -> 97 alerts, 76 TP, 21 FP; Day 1 at 0.10 -> 46 TP / 9 FP; Day 2 at 0.10 -> 30 TP / 7 FP.
+
+| Check | Result |
+|---|---|
+| (a) Threshold table 0.04-0.15 | Alerts per day at full volume (142,410 transactions/day): 0.10 -> 230, 0.08 -> 242.5, 0.05 -> 297.5. Lowering 0.10 to 0.05 adds no fraud caught (76 TP) but 27 more false alarms. |
+| (b) Bootstrap 0.10 vs 0.08 | P(recall >= 0.80) is 0.55 for both (0.08 never catches extra fraud). False alarms 16 (95% CI 8-24) vs 21 (12-30). P(alerts/day > 250) 0.09 vs 0.32. |
+| (c) Per day | Day 1 (144,786 rows): 0.10 gives recall 0.81 but projects 273 alerts/day, above the 250 capacity; with the capacity, 5 of 55 validation alerts overflow (1 fraud). Day 2 (140,021 rows): recall 0.79 at 0.10, 187 alerts/day; reaching 80% that day needs threshold 0.04 (358 alerts/day). |
+| (d) Time features | Retrained without `Time`: PR-AUC 0.803, but 36 FP at 80% recall (cliff). Without `Time` and `hours_since_start_mod24`: PR-AUC 0.796, 17 FP. Retraining with all features (noise control): 0.788, 16 FP. No evidence the time features drive the result. |
+| (e) Train vs validation PR-AUC | Random forest 1.00 vs 0.79, XGBoost 1.00 vs 0.79, decision tree 0.73 vs 0.52, logistic regression 0.76 vs 0.71. Tree models fit the training split almost perfectly; validation is the honest measure. |
+| (f) API / Streamlit / batch | 200 validation rows: identical probabilities and decisions (57 FRAUD) on all three paths. With the threshold changed to 0.5 in a temporary copy of `reports/`, all three followed it (42 FRAUD). The real `threshold_config.json` was not modified. Before the shared path helper (`src/paths.py`), Streamlit ignored `FRAUD_REPORTS_DIR` and kept 0.10. |
+
+**Other changes in this entry:**
+
+- `reports/threshold_config.json` gained one key, `daily_alert_capacity: 250` (review policy:
+  flag every score >= 0.10, review the highest scores up to the capacity, the rest go to an
+  overflow queue). The threshold and the lock are unchanged.
+- `python -m src.build_monitoring_baseline` wrote `reports/monitoring_baseline.json` from the
+  training split (expected alert rate at 0.10: 0.187%). Validation against it: score PSI 0.009,
+  feature PSI <= 0.0004 (status ok).
+- The split fingerprint hashed `DataFrame.to_csv()` with the platform line ending, so the
+  fingerprint recorded on Windows never matched on macOS, Linux or Docker, although the split was
+  identical row for row. `split_fingerprint` now always uses CRLF; every recorded value stays valid.
+- Week 11 scripts (temporal check, repeated grouped cross-validation, cost analysis) were not
+  found in the repository or `notebooks/`, so they are not part of this entry.
+
 ## Next steps
 
 - Run `python -m src.final_evaluation --final-evaluation` once the team agrees no more model

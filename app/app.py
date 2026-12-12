@@ -10,23 +10,36 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
 	sys.path.insert(0, str(PROJECT_ROOT))
 
+from src.paths import configured_model_path, configured_threshold_config_path
 from src.predict import predict_transaction
 from src.schemas import RAW_TRANSACTION_COLUMNS, TransactionValidationError, validate_transaction_frame
+from src.thresholding import load_configured_threshold
 
 
 st.set_page_config(page_title="Fraud Detection Dashboard", page_icon="🔎", layout="centered")
 st.title("Credit Card Fraud Detection")
 st.caption("Score one transaction with the trained model and inspect the decision signals.")
 
-MODEL_DIR = PROJECT_ROOT / "models"
+# Same model and threshold file as the API (FRAUD_MODEL_PATH / FRAUD_REPORTS_DIR, see src/paths.py).
+APPROVED_MODEL = configured_model_path()
+THRESHOLD_CONFIG = configured_threshold_config_path()
 model_options = sorted(
-	path for path in MODEL_DIR.glob("*.joblib") if path.stem != "preprocessing"
+	path for path in APPROVED_MODEL.parent.glob("*.joblib") if path.stem != "preprocessing"
 )
 if not model_options:
-	st.warning("No trained model found. Train a model first with: python src/train.py <csv-path>")
+	st.warning("No trained model found. From the project root run: python scripts/bootstrap.py")
 	st.stop()
 
-model_path = st.selectbox("Model", model_options, format_func=lambda path: path.stem)
+model_path = st.selectbox(
+	"Model",
+	model_options,
+	index=model_options.index(APPROVED_MODEL) if APPROVED_MODEL in model_options else 0,
+	format_func=lambda path: f"{path.stem} (approved)" if path == APPROVED_MODEL else path.stem,
+)
+st.caption(
+	f"Operating threshold {load_configured_threshold(model_path, THRESHOLD_CONFIG):.2f}, "
+	f"read from {THRESHOLD_CONFIG} (the same file the API uses)."
+)
 input_mode = st.radio("Input", ["Upload CSV", "Enter values"], horizontal=True)
 
 if input_mode == "Upload CSV":
@@ -60,9 +73,10 @@ else:
 
 if st.button("Analyze transaction", type="primary"):
 	try:
-		result = predict_transaction(transaction, model_path)
+		result = predict_transaction(transaction, model_path, threshold_config_path=THRESHOLD_CONFIG)
 		probability = result["fraud_probability"]
 		st.metric("Fraud probability", f"{probability:.1%}")
+		st.metric("Operating threshold", f"{result['threshold']:.2f}")
 		if result["prediction"] == "FRAUD":
 			st.error("HIGH RISK: FRAUD")
 		else:

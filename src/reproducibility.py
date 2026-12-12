@@ -79,9 +79,19 @@ def environment_info() -> dict[str, Any]:
 	}
 
 
+# The recorded fingerprints were computed on Windows, where ``DataFrame.to_csv()`` ends
+# lines with ``os.linesep`` ("\r\n"). Pinning the terminator makes the hash identical on
+# every platform (Windows, macOS, Linux, Docker, CI) and keeps the recorded values valid.
+FINGERPRINT_LINE_TERMINATOR = "\r\n"
+
+
 def split_fingerprint(assignments: pd.DataFrame) -> str:
 	"""Hash the row-to-split mapping so later scripts can confirm they use the same split."""
-	payload = assignments[["row_index", "split"]].to_csv(index=False).encode("utf-8")
+	payload = (
+		assignments[["row_index", "split"]]
+		.to_csv(index=False, lineterminator=FINGERPRINT_LINE_TERMINATOR)
+		.encode("utf-8")
+	)
 	return hashlib.sha256(payload).hexdigest()
 
 

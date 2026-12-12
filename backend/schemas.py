@@ -34,6 +34,8 @@ class PredictionResponse(BaseModel):
 	model_version: str = "v1"
 	risk_level: str = "LOW"
 	timestamp: datetime | None = None
+	# FRAUD alerts only: IN_QUEUE (within today's review capacity) or OVERFLOW.
+	queue_status: str | None = None
 
 
 class ModelResponse(BaseModel):

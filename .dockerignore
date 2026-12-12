@@ -16,6 +16,8 @@ data/exports
 data/processed
 data/*.db
 Fraud Detection Dataset
+# Scratch output (for example the bootstrap's training reports)
+reports/tmp
 
 # Frontend has its own image
 frontend

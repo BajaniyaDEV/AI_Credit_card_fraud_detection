@@ -98,3 +98,23 @@ def test_api_model_name_and_metrics_come_from_configuration() -> None:
 	assert model.json()["threshold"] == 0.25
 	assert metrics.status_code == 200
 	assert metrics.json()["split"] == "validation"
+
+
+def test_health_explains_a_missing_model_and_scoring_returns_503(monkeypatch, tmp_path) -> None:
+	import backend.main as backend
+
+	monkeypatch.setattr(backend, "MODEL_PATH", tmp_path / "random_forest__class_weight.joblib")
+	transaction = {column: 0.0 for column in RAW_TRANSACTION_COLUMNS}
+	with TestClient(app) as client:
+		health = client.get("/health")
+		prediction = client.post("/predict", json=transaction)
+		model = client.get("/model")
+
+	assert health.status_code == 200
+	assert health.json()["model_available"] is False
+	assert health.json()["status"] == "degraded"
+	assert "scripts/bootstrap.py" in health.json()["message"]
+	assert prediction.status_code == 503
+	assert "scripts/bootstrap.py" in prediction.json()["detail"]
+	# Endpoints that do not need the model file keep working.
+	assert model.status_code == 200
