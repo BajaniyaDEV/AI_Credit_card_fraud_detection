@@ -2,7 +2,7 @@
   "default_threshold": 0.5,
   "selection_split": "validation",
   "final_evaluation_split": "test",
-  "test_set_evaluated": false,
+  "test_set_evaluated": true,
   "random_state": 42,
   "duplicate_policy": "group",
   "threshold_grid": {
